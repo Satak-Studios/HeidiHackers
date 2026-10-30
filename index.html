@@ -1,0 +1,252 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EV Infra Map India | HeidiHackers</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081522;color:#eef5fa;font-family:Arial,sans-serif}
+header{padding:25px 5%;background:#102638;border-bottom:1px solid #244052}
+.brand{color:#43d6a0;font-size:12px;letter-spacing:2px;font-weight:bold}
+h1{margin:10px 0;font-size:34px}
+.sub,.muted{color:#a8bac8}
+main{max-width:1300px;margin:auto;padding:22px 16px}
+.notice{background:#332919;color:#ffdfa8;border:1px solid #73582c;padding:12px;border-radius:9px;margin-bottom:18px;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.card{background:#112638;border:1px solid #244052;border-radius:12px;padding:16px}
+.card small{color:#a8bac8}
+.card h2{color:#43d6a0;margin:7px 0;font-size:25px}
+.layout{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+#map{height:570px;width:100%;background:#dbe5e8}
+.panel-title{padding:15px;border-bottom:1px solid #244052;font-weight:bold}
+.controls label{display:block;color:#a8bac8;margin:13px 0 7px}
+input,select{width:100%;padding:10px;border-radius:7px;background:#081522;color:white;border:1px solid #345064}
+button{background:#43d6a0;border:0;padding:10px 15px;border-radius:7px;font-weight:bold;cursor:pointer;margin-top:13px}
+.layer{display:flex;align-items:center;gap:9px;margin:12px 0;color:#eaf3f8}
+.layer input{width:auto}
+.key{display:inline-block;width:11px;height:11px;border-radius:50%}
+.station{padding:12px 15px;border-bottom:1px solid #244052;font-size:13px}
+.station b{display:block;margin-bottom:4px}
+.station small{color:#a8bac8;line-height:1.5}
+.pill{font-size:10px;padding:3px 7px;border-radius:20px;background:#20394d;color:#c9e4f2}
+.green{color:#43d6a0}.orange{color:#ffc36b}.blue{color:#64c7ff}
+.explain{color:#a8bac8;font-size:13px;line-height:1.7}
+footer{text-align:center;padding:25px;color:#8da4b4;font-size:12px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}#map{height:440px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">HEIDIHACKERS | GREEN MOBILITY</div>
+ <h1>EV Infra Map India</h1>
+ <div class="sub">EV charging infrastructure, service discovery and peer-to-peer charging map</div>
+</header>
+
+<main>
+<div class="notice">
+ <b>Data transparency:</b> Charging regions and provider details are based on information supplied for this demonstration. Their map positions are approximate area-level markers, not verified charger coordinates. Mechanic and P2P markers are fictional illustrative examples, not confirmed businesses or available services. No live availability is being reported.
+</div>
+
+<div class="stats">
+ <div class="card"><small>Charging regions</small><h2 id="chargerCount">15</h2><small>Provided location entries</small></div>
+ <div class="card"><small>Mechanic examples</small><h2 id="mechanicCount">5</h2><small>Illustrative only</small></div>
+ <div class="card"><small>P2P examples</small><h2 id="p2pCount">5</h2><small>Illustrative only</small></div>
+ <div class="card"><small>Demand scenario</small><h2 id="demand">Base</h2><small>Illustrative connector estimate: <span id="need">48</span></small></div>
+</div>
+
+<div class="layout">
+<section class="card" style="padding:0;overflow:hidden">
+ <div class="panel-title">Hyderabad EV Mobility Map</div>
+ <div id="map"></div>
+ <div style="padding:12px;display:flex;gap:15px;flex-wrap:wrap;font-size:12px;color:#b6c8d4">
+  <span><i class="key" style="background:#20bd82"></i> Charging</span>
+  <span><i class="key" style="background:#f2a84b"></i> Mechanics</span>
+  <span><i class="key" style="background:#55baf0"></i> P2P</span>
+ </div>
+</section>
+
+<aside>
+ <section class="card controls">
+  <h3 style="margin-top:0">Map layers</h3>
+  <label class="layer"><input type="checkbox" id="showChargers" checked><span class="key" style="background:#20bd82"></span> EV charging locations</label>
+  <label class="layer"><input type="checkbox" id="showMechanics" checked><span class="key" style="background:#f2a84b"></span> Mechanics & service examples</label>
+  <label class="layer"><input type="checkbox" id="showP2P" checked><span class="key" style="background:#55baf0"></span> P2P charging examples</label>
+
+  <label for="search">Search locations</label>
+  <input id="search" placeholder="Search area, provider or service">
+
+  <label for="scenario">Future demand scenario</label>
+  <select id="scenario">
+   <option value="Low">Low demand</option>
+   <option value="Base" selected>Base demand</option>
+   <option value="High">High demand</option>
+  </select>
+  <button onclick="resetMap()">Reset map</button>
+ </section>
+
+ <section class="card" style="padding:0;margin-top:15px">
+  <div class="panel-title">Location directory</div>
+  <div id="directory" style="max-height:580px;overflow:auto"></div>
+ </section>
+</aside>
+</div>
+
+<section class="card" style="margin-top:16px">
+ <h3>Platform methodology</h3>
+ <p class="explain">
+  EV Infra Map India is designed to bring together charging infrastructure,
+  connector information, EV service discovery and peer-to-peer charging
+  opportunities. The proposed planning workflow can combine verified
+  charging data with aggregate EV adoption indicators to identify spatial
+  coverage gaps and estimate future connector requirements.
+ </p>
+ <p class="explain">
+  The current page is an interactive interface demonstration. It does not
+  connect to live charger APIs, verify mechanic businesses, confirm P2P
+  charger availability or retrieve live VAHAN records.
+ </p>
+</section>
+</main>
+
+<footer>
+ EV Infra Map India · Team HeidiHackers · IIT Bombay Techfest
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Approximate area-centre coordinates for the supplied regions.
+// These are NOT exact charger coordinates.
+const chargers=[
+{name:"Banjara Hills",lat:17.4156,lon:78.4347,address:"Road No. 1, Green Valley / Bhaskar Plaza",provider:"Zeon / EV DOCK / Amplify",types:"CCS2 Fast (60–180 kW), Type 2"},
+{name:"Somajiguda",lat:17.4254,lon:78.4575,address:"Greenlands Road / Raj Bhavan Road",provider:"Tata Power / Charge And Drive",types:"CCS2, CHAdeMO (30 kW)"},
+{name:"Khairatabad / Lakdikapul",lat:17.4050,lon:78.4620,address:"AC Guards / Marriott Hotel (Tank Bund)",provider:"Tata Power / ChargeZone",types:"AC/DC Fast Charger (60 kW)"},
+{name:"Begumpet / Ameerpet",lat:17.4375,lon:78.4483,address:"Uma Nagar / Pratap Nagar Colony",provider:"GLIDA / LionCharge / Ather Grid",types:"DC Fast, 2-Wheeler Grid"},
+{name:"Gachibowli",lat:17.4401,lon:78.3489,address:"Fairfield by Marriott / HPCL Fuel Station",provider:"Tata Power / HPCL Network",types:"CCS2, CHAdeMO (25 kW)"},
+{name:"Kukatpally / Miyapur",lat:17.4933,lon:78.3996,address:"Nizampet Road / Hyder Nagar",provider:"Fortum / Gokuls Bhuvanam / PGCIL",types:"CCS2, CHAdeMO, Bharat DC-001"},
+{name:"Jubilee Hills",lat:17.4310,lon:78.4070,address:"Kavuri Hills / Road No. 45",provider:"Tata Power / LionCharge",types:"Bharat DC-001, CCS2"},
+{name:"Himayatnagar",lat:17.4062,lon:78.4891,address:"Hyderguda Road / Narayanguda",provider:"Sangeetha Mobiles / Bolt.Earth",types:"IEC 60309 AC Type 1"},
+{name:"Kompally",lat:17.5350,lon:78.4850,address:"Devender Colony / NH 44",provider:"Sree Vari Pride / Aparna Palm Woods",types:"DC GBT, AC Chargers"},
+{name:"Kondapur",lat:17.4610,lon:78.3568,address:"Botanical Garden Road",provider:"Aparna Luxor Park Hub",types:"Public & Resident AC/DC"},
+{name:"Attapur",lat:17.3670,lon:78.4300,address:"Sirimalle Square / Fortum Hub",provider:"Fortum Mahindra",types:"CCS2, CHAdeMO"},
+{name:"Uppal",lat:17.4010,lon:78.5591,address:"IDA Uppal Mahindra",provider:"Fortum / Mahindra Network",types:"CCS2, Bharat DC-001"},
+{name:"Patancheruvu",lat:17.5323,lon:78.2645,address:"Industrial Area / Hyderabad Highway",provider:"Thunder Plus (GMR Indian Oil)",types:"60 kW Fast DC"},
+{name:"Hafeezpet",lat:17.4860,lon:78.3630,address:"SMR Vinay Fountainhead",provider:"Orange Auto / SMR EVCS",types:"Bharat DC-001, CCS2"},
+{name:"LB Nagar",lat:17.3457,lon:78.5522,address:"Sagar Ring Road",provider:"Public Multi-Brand Hub",types:"IEC 60309 AC Type 1"}
+];
+
+// Fictional examples to demonstrate the mechanics layer.
+// Replace these with verified businesses before public deployment.
+const mechanics=[
+{name:"Demo EV Service Point – Madhapur",area:"Madhapur",lat:17.4500,lon:78.3900,services:"EV diagnostics, basic electrical inspection"},
+{name:"Demo EV Repair Hub – Gachibowli",area:"Gachibowli",lat:17.4380,lon:78.3450,services:"Two-wheeler EV repair, battery inspection"},
+{name:"Demo EV Workshop – Kukatpally",area:"Kukatpally",lat:17.4920,lon:78.4050,services:"General EV servicing, tyre and brake checks"},
+{name:"Demo EV Service Point – Secunderabad",area:"Secunderabad",lat:17.4400,lon:78.5000,services:"Electrical troubleshooting, diagnostics"},
+{name:"Demo EV Workshop – LB Nagar",area:"LB Nagar",lat:17.3470,lon:78.5500,services:"Two-wheeler servicing, basic diagnostics"}
+];
+
+// Fictional P2P examples; no charger owner or availability is verified.
+const p2p=[
+{name:"Demo Shared Charger – Jubilee Hills",area:"Jubilee Hills",lat:17.4290,lon:78.4100,details:"Illustrative private AC charger sharing point"},
+{name:"Demo Shared Charger – Kondapur",area:"Kondapur",lat:17.4650,lon:78.3600,details:"Illustrative residential charger sharing point"},
+{name:"Demo Shared Charger – Begumpet",area:"Begumpet",lat:17.4440,lon:78.4500,details:"Illustrative workplace charger sharing point"},
+{name:"Demo Shared Charger – Uppal",area:"Uppal",lat:17.3980,lon:78.5550,details:"Illustrative community charger sharing point"},
+{name:"Demo Shared Charger – Attapur",area:"Attapur",lat:17.3650,lon:78.4350,details:"Illustrative private charger sharing point"}
+];
+
+const map=L.map("map").setView([17.405,78.43],10);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+maxZoom:19,attribution:"© OpenStreetMap contributors"
+}).addTo(map);
+
+const layers={
+chargers:L.layerGroup().addTo(map),
+mechanics:L.layerGroup().addTo(map),
+p2p:L.layerGroup().addTo(map)
+};
+
+function marker(lat,lon,color,title,description,layer){
+ L.circleMarker([lat,lon],{
+ radius:8,color:"#fff",weight:2,fillColor:color,fillOpacity:.95
+ }).bindPopup("<b>"+title+"</b><br>"+description).addTo(layer);
+}
+
+chargers.forEach(x=>marker(
+ x.lat,x.lon,"#20bd82",x.name,
+ "<b>Landmark:</b> "+x.address+
+ "<br><b>Provider:</b> "+x.provider+
+ "<br><b>Charger types:</b> "+x.types+
+ "<br><i>Approximate area marker; details supplied for demo.</i>",
+ layers.chargers
+));
+
+mechanics.forEach(x=>marker(
+ x.lat,x.lon,"#f2a84b",x.name,
+ "<b>Area:</b> "+x.area+
+ "<br><b>Example services:</b> "+x.services+
+ "<br><b>Illustrative example only — not a verified business.</b>",
+ layers.mechanics
+));
+
+p2p.forEach(x=>marker(
+ x.lat,x.lon,"#55baf0",x.name,
+ "<b>Area:</b> "+x.area+
+ "<br>"+x.details+
+ "<br><b>Illustrative only — availability is not confirmed.</b>",
+ layers.p2p
+));
+
+function visible(type){
+ return document.getElementById(type==="chargers"?"showChargers":
+ type==="mechanics"?"showMechanics":"showP2P").checked;
+}
+
+function renderDirectory(){
+ const q=document.getElementById("search").value.toLowerCase();
+ let html="";
+
+ chargers.filter(x=>(x.name+" "+x.address+" "+x.provider+" "+x.types).toLowerCase().includes(q))
+ .forEach(x=>{html+=`<div class="station"><b class="green">● ${x.name} · Charging</b><small>${x.address}<br>${x.provider}<br>${x.types}</small></div>`});
+
+ mechanics.filter(x=>(x.name+" "+x.area+" "+x.services).toLowerCase().includes(q))
+ .forEach(x=>{html+=`<div class="station"><b class="orange">● ${x.name} · Mechanic demo</b><small>${x.area}<br>${x.services}<br>Illustrative, not verified</small></div>`});
+
+ p2p.filter(x=>(x.name+" "+x.area+" "+x.details).toLowerCase().includes(q))
+ .forEach(x=>{html+=`<div class="station"><b class="blue">● ${x.name} · P2P demo</b><small>${x.area}<br>${x.details}<br>Illustrative, not available for booking</small></div>`});
+
+ document.getElementById("directory").innerHTML=html||'<div class="station">No matching locations.</div>';
+}
+
+["showChargers","showMechanics","showP2P"].forEach((id,i)=>{
+ document.getElementById(id).addEventListener("change",()=>{
+  const key=["chargers","mechanics","p2p"][i];
+  if(visible(key))map.addLayer(layers[key]);else map.removeLayer(layers[key]);
+ });
+});
+
+document.getElementById("search").addEventListener("input",renderDirectory);
+
+document.getElementById("scenario").addEventListener("change",e=>{
+ const values={Low:32,Base:48,High:71};
+ document.getElementById("demand").textContent=e.target.value;
+ document.getElementById("need").textContent=values[e.target.value];
+});
+
+function resetMap(){
+ document.getElementById("search").value="";
+ document.getElementById("filter");
+ ["showChargers","showMechanics","showP2P"].forEach(id=>{
+  document.getElementById(id).checked=true;
+ });
+ Object.keys(layers).forEach(k=>map.addLayer(layers[k]));
+ document.getElementById("scenario").value="Base";
+ document.getElementById("scenario").dispatchEvent(new Event("change"));
+ map.setView([17.405,78.43],10);
+ renderDirectory();
+}
+renderDirectory();
+</script>
+</body>
+</html>
