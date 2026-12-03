@@ -276,6 +276,7 @@ function pick(id) {
     `<span class="meta-tag">· ${esc(s.access || "Access not reported")}</span></div>` +
     statusModeNote(s) +
     `<h3>Location</h3><dl class="facts"><dt>Address</dt><dd>${esc(s.address || "Not reported")}</dd>` +
+    `<dt>Zone (approx.)</dt><dd>${(() => { const zid = zoneOf(s); const zobj = ZONES.find(z => z.id === zid); return zobj ? esc(zobj.short + " (" + zobj.id + ")") : "Outside the 5 RTA zones (>10 km from anchors)"; })()}</dd>` +
     `<dt>Coordinates</dt><dd>${s.lat.toFixed(5)}, ${s.lon.toFixed(5)} · <a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=17/${s.lat}/${s.lon}" target="_blank" rel="noopener">open in OpenStreetMap</a></dd></dl>` +
     `<h3 style="margin-top:16px">${demoRows.length ? "Source-reported chargers" : "Chargers"}</h3>${chargers}` +
     `<h3 style="margin-top:16px">Vehicles</h3><dl class="facts"><dt>Vehicle type</dt><dd>${s.veh.length ? s.veh.join(", ") + ' <span class="mut">(typical for these connectors)</span>' : "Not reported"}</dd>` +
@@ -328,3 +329,9 @@ renderScenario();
 render();
 syncRemoteReports().then(() => render());
 if (location.hash.length > 1 && BY_ID[decodeURIComponent(location.hash.slice(1))]) pick(decodeURIComponent(location.hash.slice(1)));
+
+// Mobile-only ergonomics: collapse legend and filters on small screens so the map & list aren't buried (PC untouched)
+if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+  const leg = $(".map-legend"); if (leg) leg.open = false;
+  const flt = $("#filters"); if (flt) flt.open = false;
+}

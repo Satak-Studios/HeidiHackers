@@ -217,20 +217,57 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .sim-grid-2{grid-template-columns:1fr}
 }
 @media (max-width:900px){
-  .app{grid-template-columns:1fr}
-  .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border)}
-  .menu-toggle{all:unset;display:block;cursor:pointer;font-weight:600;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:4px;background:var(--surface)}
-  .side:not(.open) a,.side:not(.open) .foot{display:none}
-  main{padding:18px 14px 36px}
-  .split{grid-template-columns:1fr;height:auto}
-  .map-wrap #map{height:400px;min-height:400px}
-  .panel{max-height:62vh}
-  .map-legend{right:8px;bottom:24px;max-width:185px}
-  .row4{grid-template-columns:1fr 1fr}
-  .sim-inputs{min-width:0;max-width:none;width:100%}
-  .bars .r{grid-template-columns:100px 1fr 80px}
-  .req-chart-row{grid-template-columns:95px 1fr 125px}
+  html,body{overflow-x:hidden;max-width:100%}
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:12px 14px;gap:6px}
+  .brand{padding:0 2px 4px;font-size:18px}
+  .menu-toggle{all:unset;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;font-size:14px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);box-sizing:border-box;width:100%}
+  .menu-toggle::after{content:"☰";font-size:14px;color:var(--muted)}
+  .side.open .menu-toggle::after{content:"✕"}
+  .side:not(.open) a,.side:not(.open) .foot,.side:not(.open) .custom-nav-box{display:none}
+  main{padding:16px 12px 36px;min-width:0;max-width:100%}
+  .card,.panel,.scroll{min-width:0;max-width:100%}
+  .card{padding:13px 12px}
+  .page-head{display:flex;flex-direction:column;gap:10px}
+  h1{font-size:22px}
+  h2{font-size:17px;margin-top:22px}
+  .top-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:none;margin:0}
+  .toggle-card{min-width:0;width:100%;padding:8px 10px;gap:8px}
+  .scenario-toggle{min-width:0;width:100%;max-width:none;margin-top:2px}
+  .split{display:flex;flex-direction:column;gap:14px;height:auto;min-height:0}
+  .map-wrap{order:1;min-height:340px;width:100%}
+  .map-wrap #map{height:360px;min-height:340px}
+  #listPanel{order:2;max-height:none;overflow:visible;padding:13px 12px}
+  .map-legend{right:8px;bottom:22px;min-width:0;max-width:175px;font-size:11px;padding:7px 9px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .kpi{padding:11px 12px}
+  .kpi b{font-size:21px}
+  .row2,.row3,.row4{grid-template-columns:1fr 1fr;gap:8px}
+  .sim-controls-head{flex-direction:column;align-items:stretch;gap:10px}
+  .sim-inputs{min-width:0;max-width:none;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rec-scenario-pick{min-width:0;width:100%}
+  .rec-grid{grid-template-columns:minmax(0,1fr)}
+  .rec-summary-strip{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 11px}
+  .bars .r{grid-template-columns:minmax(0,1fr);gap:4px}
+  .req-chart-row{grid-template-columns:minmax(0,1fr);gap:4px}
+  .mix-row{grid-template-columns:minmax(0,1fr);gap:4px}
   .assump-grid{grid-template-columns:1fr}
+  .zone-key-bar{gap:6px;padding:9px 10px}
+  .zone-key-chip{font-size:11.5px}
+  .zone-map-label span{display:none}
+  table{font-size:12.5px}
+  th,td{padding:6px 7px}
+  dl.facts{grid-template-columns:96px minmax(0,1fr);gap:4px 8px;overflow-wrap:anywhere}
+}
+@media (max-width:520px){
+  .top-tools{grid-template-columns:1fr}
+  .row2,.row3,.row4,.sim-inputs{grid-template-columns:1fr}
+  .kpis,.rec-summary-strip{grid-template-columns:1fr}
+  .rec-metrics{grid-template-columns:1fr}
+  .q{flex-direction:column;gap:6px}
+  dl.facts{grid-template-columns:1fr}
+  dl.facts dt{margin-top:6px;font-weight:600}
+  .csv-btn-row .btn{width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
@@ -267,3 +304,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .custom-nav-box b,.custom-nav-box small{display:block;line-height:1.35}
 .custom-nav-box small{color:var(--muted);margin:2px 0 7px;word-break:break-word}
 .custom-nav-box .btn{width:100%;margin-top:0;padding:5px 8px;font-size:12px}
+
+
+/* ---- Hyderabad RTA Zone Guide card inside Planner Recommendation grid ---- */
+.zone-ref-card{grid-column:1 / -1;border-left:4px solid var(--blue-deep);background:linear-gradient(180deg,#f5fbff 0%,#ffffff 100%)}
+.zone-ref-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:4px}
+.zone-ref-item{background:var(--surface);border:1px solid #d2e6f5;border-left:3.5px solid var(--zc,#517891);border-radius:7px;padding:8px 10px}
+.zone-ref-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.zone-ref-head b{font-size:13px;color:var(--zc,#17384c)}
+.zone-ref-count{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.zone-ref-areas{font-size:12px;color:#274659;line-height:1.35}
+@media (max-width:900px){
+  .zone-ref-list{grid-template-columns:1fr}
+}

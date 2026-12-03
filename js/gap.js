@@ -173,9 +173,35 @@ const ZONE_HUBS = {
   TG13: "IT/office campuses, malls & ORR access corridors (Gachibowli, HITEC City, Kondapur, Mehdipatnam)"
 };
 
+function buildZoneReferenceCard(rows) {
+  const outsideCount = REAL_DATA.filter(s => s.zone === "outside").length;
+  const dirMeta = {
+    TG9:  { compass: "Center", color: "#2b6cb0" },
+    TG10: { compass: "North",  color: "#2c7a7b" },
+    TG11: { compass: "East",   color: "#b7791f" },
+    TG12: { compass: "South",  color: "#9b2c2c" },
+    TG13: { compass: "West",   color: "#553c9a" }
+  };
+  const items = ZONES.map(z => {
+    const anchors = ZONE_ANCHORS.filter(([zid]) => zid === z.id).map(r => r[1]);
+    const row = rows.find(r => r.id === z.id);
+    const meta = dirMeta[z.id] || { compass: z.short, color: "#517891" };
+    return `<div class="zone-ref-item" style="--zc:${meta.color}">` +
+      `<div class="zone-ref-head"><b>${esc(z.short)} (${esc(z.id)})</b><span class="zone-ref-count">${row ? row.n : 0} sites · ${fmt(z.ev2025 + z.ev2026)} EVs</span></div>` +
+      `<div class="zone-ref-areas">${esc(anchors.join(" · "))}</div>` +
+      `</div>`;
+  }).join("");
+  return `<div class="rec-card zone-ref-card">` +
+    `<div class="rec-head"><b>Hyderabad RTA Zone Guide (TG9–TG13)</b><span class="badge mode-real">APPROXIMATE ANCHORS</span></div>` +
+    `<p class="note" style="margin:0">Each station is assigned to its nearest RTA locality anchor within ${MAX_ANCHOR_KM} km (official GHMC/RTA boundary polygons pending). ${outsideCount} peripheral sites lie beyond ${MAX_ANCHOR_KM} km.</p>` +
+    `<div class="zone-ref-list">${items}</div>` +
+    `<div class="rec-foot">Use this reference to map Central, North, East, South, and West zone codes to Hyderabad localities.</div>` +
+    `</div>`;
+}
+
 function renderRealRecommendations(rows) {
   const ranked = rows.slice().sort((a, b) => (b.evPerStation || 0) - (a.evPerStation || 0));
-  $("#real-rec-grid").innerHTML = ranked.map((z, idx) => {
+  $("#real-rec-grid").innerHTML = buildZoneReferenceCard(rows) + ranked.map((z, idx) => {
     const tier = idx === 0 ? ["p1", "bad", "Audit Priority 1"] : idx <= 2 ? ["p2", "sim", "Audit Priority 2"] : ["p3", "mode-real", "Audit Priority 3"];
     const missingMeta = z.st.filter(s => !s.known).length;
     return `<div class="rec-card ${tier[0]}">` +
@@ -367,7 +393,7 @@ function renderSyntheticDashboard(realRows) {
     `<div><b>+${fmt(totalRecSites)} sites</b><span>+${fmt(totalRecExtra)} connectors (${recLabel}, ${tVal} yrs)</span></div>` +
     `<div><b>${fmtCrore(totalUpstreamLakhs)}</b><span>Est. upstream infra (up to ${fmtCrore(totalSubsidyLakhs)} PM E-DRIVE 80% support)</span></div>`;
 
-  $("#sim-rec-grid").innerHTML = scoredZones.map((z, idx) => {
+  $("#sim-rec-grid").innerHTML = buildZoneReferenceCard(simRows) + scoredZones.map((z, idx) => {
     const tier = idx === 0 ? ["p1", "bad", "Priority 1 · Urgent"] : idx <= 2 ? ["p2", "sim", "Priority 2 · High"] : ["p3", "mode-real", "Priority 3 · Planned"];
     const zUpstreamL = z.q.sites * UPSTREAM_LAKH_PER_SITE;
     const zSubL = zUpstreamL * PM_EDRIVE_SUBSIDY_RATE;
