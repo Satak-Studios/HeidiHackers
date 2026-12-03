@@ -34,7 +34,7 @@ const CLUSTER_COLORS = [
 const state = {
   stations: [],
   dbscan: null,
-  epsKm: 2.5,
+  epsKm: 0.5,
   selected: null,        // currently selected station
   user: null,            // { lat, lon, isGps, source }
   pickingLocation: false,
@@ -588,10 +588,10 @@ function init() {
     if (state.user) map.fitBounds(L.circle([state.user.lat, state.user.lon], { radius: radiusKm() * 1000 }).getBounds());
   });
 
-  $("eps-slider").addEventListener("input", () => {
+  $("eps-slider").addEventListener("input", async () => {
     state.epsKm = Number($("eps-slider").value);
     $("eps-value").textContent = state.epsKm;
-    state.dbscan = runDbscan(state.stations, state.epsKm);
+    state.dbscan = await dbscanViaApi(state.stations, state.epsKm);
     redraw();
     renderDashboard();
   });
@@ -623,6 +623,12 @@ function init() {
   renderDashboard();
   redraw();
   syncRemoteReports().then(redraw);
+  // Use the Python backend for the first DBSCAN run too (falls back to local JS).
+  dbscanViaApi(state.stations, state.epsKm).then(result => {
+    state.dbscan = result;
+    redraw();
+    renderDashboard();
+  });
 }
 
 init();

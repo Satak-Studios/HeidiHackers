@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book a slot – ShakthiNav</title><link rel="stylesheet" href="css/style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app"><nav class="side" id="nav" aria-label="Main menu"></nav>
+<main id="main" tabindex="-1">
+<h1>Book a charging slot <span class="pill warn">Future feature</span></h1>
+<p class="note">Placeholder preview of our roadmap. Nothing is reserved. Slots and queues are simulated until operators share live data.</p>
+<div class="card narrow"><h2>1. Station and day</h2><label for="bs">Station</label><select id="bs"></select>
+<label for="bd">Day</label><select id="bd"></select><div id="qbox" class="note" style="margin-top:12px"></div></div>
+<div class="card narrow"><h2 id="sh">2. Choose a one-hour slot</h2><div class="slots" id="slots" role="group" aria-labelledby="sh"></div></div>
+<div class="card narrow"><h2>3. Your vehicle</h2><div class="row2"><div><label for="bv">Type</label><select id="bv"><option>Car</option><option>Two-wheeler</option><option>Three-wheeler</option></select></div>
+<div><label for="bb">Brand</label><select id="bb"></select></div></div><p class="note" id="bnote" style="margin-top:10px"></p>
+<button class="btn" id="confirm" disabled>Confirm placeholder booking</button><p id="done" class="ok" aria-live="polite"></p></div>
+</main></div><div class="sr" id="live" aria-live="polite"></div>
+<script src="data/stations.js"></script><script src="js/common.js"></script><script src="js/book.js"></script></body></html>

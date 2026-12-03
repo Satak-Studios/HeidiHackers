@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard: gap view – ShakthiNav</title><link rel="stylesheet" href="css/style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app"><nav class="side" id="nav" aria-label="Main menu"></nav>
+<main id="main" tabindex="-1">
+<h1>Dashboard: gap view</h1>
+<p class="note">Where the data is too thin to call a charging gap. Gap severity and data confidence are kept separate.</p>
+<div class="kpis" id="kpis"></div>
+<div class="card"><h2>Zones</h2><div style="overflow-x:auto"><table id="zt"></table></div><p class="note" id="zn" style="margin:12px 0 0"></p></div>
+<div class="card"><h2>What the sources report</h2><div id="cov"></div></div>
+<div class="card"><h2>Confidence components by zone (provisional)</h2><div style="overflow-x:auto"><table id="ct"></table></div><p class="note" id="assume" style="margin:12px 0 0"></p></div>
+</main></div><div class="sr" id="live" aria-live="polite"></div>
+<script src="data/stations.js"></script><script src="js/common.js"></script><script src="js/dashboard.js"></script></body></html>

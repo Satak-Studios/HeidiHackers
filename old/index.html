@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="ShakthiNav maps EV charging infrastructure in Hyderabad, compares it with EV demand and highlights under-served areas.">
+  <meta name="theme-color" content="#0d2036">
+  <title>ShakthiNav · EV Charging Map</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <header>
+    <div class="eyebrow">HEIDIHACKERS | GREEN MOBILITY</div>
+    <h1>ShakthiNav</h1>
+    <div class="tagline">EV charging infrastructure, service discovery and peer-to-peer charging map</div>
+  </header>
+
+  <noscript><p style="padding:16px">ShakthiNav needs JavaScript to display the map.</p></noscript>
+
+  <main class="wrap">
+
+    <div class="notice">
+      <strong>Data transparency:</strong> Station positions are area-level markers and have not been
+      field-verified. Power ratings, connector counts and verification dates are placeholder values until
+      live operator data is connected. Mechanic and P2P markers are illustrative examples. No live
+      availability is reported.
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button class="active" data-tab="tab-map">Map</button>
+      <button data-tab="tab-dashboard">Dashboard · Gap view</button>
+      <button data-tab="tab-reports">Community reports</button>
+      <button data-tab="tab-about">About &amp; data</button>
+    </nav>
+
+    <!-- ===================== MAP TAB ===================== -->
+    <section id="tab-map">
+
+      <div class="stats">
+        <div class="card"><small>Charging stations</small><strong id="stat-stations">100</strong><small>Provided location entries</small></div>
+        <div class="card"><small>Mechanic examples</small><strong>5</strong><small>Illustrative only</small></div>
+        <div class="card"><small>P2P examples</small><strong>5</strong><small>Illustrative only</small></div>
+        <div class="card"><small>Demand scenario</small><strong id="stat-scenario">Base</strong><small id="stat-estimate">Illustrative connector estimate</small></div>
+      </div>
+
+      <div class="main-grid">
+
+        <div>
+          <div class="card">
+            <h3>Hyderabad EV Mobility Map</h3>
+            <div id="map-canvas"></div>
+            <div class="legend">
+              <span class="dot green first"></span>Charging
+              <span class="dot amber"></span>Mechanics
+              <span class="dot blue"></span>P2P
+              · Ring on a charger shows community status (green working, red unavailable, purple conflicting; white = no verified reports)
+              · Dashed circle = DBSCAN cluster · Dotted ring = isolated charger (noise)
+            </div>
+          </div>
+
+          <div class="card" id="station-detail">
+            <h3>Station detail</h3>
+            <div class="muted">Select a station on the map or in the directory.</div>
+          </div>
+        </div>
+
+        <div>
+
+          <div class="card">
+            <h3>Map layers</h3>
+            <label><input type="checkbox" id="layer-stations" checked><span class="dot green" style="margin-left:0"></span>EV charging locations</label>
+            <label><input type="checkbox" id="layer-mechanics" checked><span class="dot amber" style="margin-left:0"></span>Mechanics &amp; service examples</label>
+            <label><input type="checkbox" id="layer-p2p" checked><span class="dot blue" style="margin-left:0"></span>P2P charging examples</label>
+            <label><input type="checkbox" id="layer-clusters" checked>DBSCAN clusters &amp; isolated chargers</label>
+
+            <div class="field-label">Search locations</div>
+            <input id="filter-search" placeholder="Search area, provider or service">
+            <div class="row" style="margin-top:6px">
+              <select id="filter-region"></select>
+              <select id="filter-power">
+                <option value="">All power levels</option>
+                <option>Slow AC</option>
+                <option>Fast DC</option>
+                <option>Ultra-Fast</option>
+                <option>Unknown</option>
+              </select>
+            </div>
+
+            <div class="field-label">DBSCAN radius ε: <strong id="eps-value">2.5</strong> km (MinPts 4)</div>
+            <input type="range" id="eps-slider" min="0.3" max="6" step="0.1" value="2.5">
+
+            <div class="field-label">Future demand scenario</div>
+            <select id="scenario-select">
+              <option value="low">Low demand</option>
+              <option value="base" selected>Base demand</option>
+              <option value="high">High demand</option>
+            </select>
+
+            <div style="margin-top:10px"><button class="primary" id="btn-reset">Reset map</button></div>
+          </div>
+
+          <div class="card">
+            <h3>Your location &amp; nearby chargers</h3>
+            <div class="row">
+              <button class="primary" id="btn-locate">Use my location</button>
+              <button id="btn-pick">Pick on map</button>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <select id="radius-select">
+                <option value="1">Within 1 km</option>
+                <option value="3" selected>Within 3 km</option>
+                <option value="5">Within 5 km</option>
+                <option value="10">Within 10 km</option>
+                <option value="25">Within 25 km</option>
+              </select>
+            </div>
+            <label><input type="checkbox" id="only-nearby">Show only chargers within radius</label>
+            <div class="muted" id="location-message">Location not set.</div>
+            <div class="nearest" id="nearest-charger" hidden></div>
+          </div>
+
+          <div class="card">
+            <h3>Location directory</h3>
+            <div id="directory"></div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== DASHBOARD TAB ===================== -->
+    <section id="tab-dashboard" hidden>
+      <h2>Gap view · distribution by region</h2>
+      <div class="kpis" id="kpis"></div>
+      <div class="hexes" id="hexes"></div>
+      <div class="muted" style="text-align:center">
+        Colour = gap score G (weights 0.50 demand · 0.30 access · 0.20 connector mix).
+        Hatched = data confidence C below 0.60, shown as insufficient data; the gap is not classified.
+      </div>
+
+      <h2>Zone table</h2>
+      <div class="scroll"><table id="zone-table"></table></div>
+      <div class="note">
+        EV registration counts per region are placeholder values until aggregate VAHAN data is joined,
+        and this dataset covers 100 locations rather than every station in the city, so EVs per connector
+        is overstated. DBSCAN noise is not a charging desert: a gap is flagged only after demand, usable
+        supply, connector mix and access distance are combined.
+      </div>
+
+      <h2>DBSCAN sensitivity (Haversine distance, MinPts 4)</h2>
+      <div class="scroll"><table id="dbscan-table"></table></div>
+
+      <h2>Future charging requirement</h2>
+      <div class="row" style="max-width:560px;align-items:center">
+        <span>Planning ratio r</span><input type="number" id="input-ratio" value="40" min="5">
+        <span>Years t</span><input type="number" id="input-years" value="3" min="1" max="10">
+        <span>Connectors per site k</span><input type="number" id="input-site" value="6" min="1">
+      </div>
+      <div class="scroll" style="margin-top:8px"><table id="scenario-table"></table></div>
+      <div class="muted">Target = ceiling(EVs × (1 + g)^t ÷ r) · Extra = max(0, Target − existing usable connectors) · g = 15%, 25%, 35% a year.</div>
+    </section>
+
+    <!-- ===================== REPORTS TAB ===================== -->
+    <section id="tab-reports" hidden>
+      <h2>Community status reports</h2>
+      <div class="note">
+        Drivers can report a charger's condition from its station detail. Reports are shown as
+        community-reported signals, never as live telemetry, and fade back to “unknown” after six hours.
+      </div>
+      <h2>Safeguards</h2>
+      <div class="scroll"><table id="safeguard-table"></table></div>
+      <h2>Audit log (this device)</h2>
+      <div class="scroll"><table id="audit-table"></table></div>
+    </section>
+
+    <!-- ===================== ABOUT TAB ===================== -->
+    <section id="tab-about" hidden>
+      <h2>About ShakthiNav</h2>
+      <p>
+        ShakthiNav is a planning and discovery platform for EV charging infrastructure, built by team
+        HeidiHackers for the Techfest IIT Bombay EV Infra &amp; Green Mobility AI Challenge 2026–27
+        (Challenge 1). It combines a charger map, density analysis with DBSCAN, a gap and data-confidence
+        score for each region, and low, base and high growth scenarios for future connector needs.
+      </p>
+
+      <h2>Data notes</h2>
+      <ul>
+        <li>The map lists 100 charging locations in and around Hyderabad as area-level markers.</li>
+        <li>Power ratings, connector counts and last-verified dates are placeholders until operator feeds are connected.</li>
+        <li>EV registration counts per region are placeholders until aggregate VAHAN data is joined.</li>
+        <li>Mechanic and P2P markers are illustrative examples, not listed businesses.</li>
+        <li>Base map © OpenStreetMap contributors.</li>
+      </ul>
+
+      <h2>Import station data</h2>
+      <p class="muted">Load a CSV with one station per line: name,latitude,longitude[,powerKw]</p>
+      <input type="file" id="csv-input" accept=".csv,.txt">
+    </section>
+
+  </main>
+
+  <footer>© HeidiHackers · Techfest IIT Bombay EV Infra &amp; Green Mobility AI Challenge 2026–27</footer>
+
+  <!-- ===================== REPORT DIALOG ===================== -->
+  <dialog id="report-dialog">
+    <h3 id="report-title">Report current status</h3>
+    <div class="muted" id="report-location-note"></div>
+
+    <div id="otp-block" hidden>
+      <div class="row">
+        <input id="report-phone" placeholder="Mobile number (10 digits)" inputmode="numeric">
+        <button id="btn-send-otp">Send OTP</button>
+      </div>
+      <div class="row">
+        <input id="report-otp" placeholder="6-digit OTP" inputmode="numeric">
+        <button id="btn-verify-otp">Verify</button>
+      </div>
+      <div class="muted" id="otp-message"></div>
+    </div>
+
+    <div class="row">
+      <select id="report-status"></select>
+    </div>
+
+    <div class="row" style="align-items:center">
+      <span id="captcha-question"></span>
+      <input id="report-captcha" placeholder="Answer" inputmode="numeric">
+    </div>
+    <input class="honeypot" id="report-website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <label class="muted" id="test-mode-row" hidden>
+      <input type="checkbox" id="report-test-checkbox">Test mode: treat my location as this charger
+    </label>
+
+    <div class="muted" id="report-message" style="margin:6px 0"></div>
+    <div class="row">
+      <button class="primary" id="btn-submit-report">Submit report</button>
+      <button id="btn-close-report">Close</button>
+    </div>
+  </dialog>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="data/stations.js"></script>
+  <script src="js/analysis.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

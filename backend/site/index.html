@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stations & map – ShakthiNav</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="css/style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app"><nav class="side" id="nav" aria-label="Main menu"></nav>
+<main id="main" tabindex="-1"><h1>Charging stations</h1><p class="note" id="intro"></p>
+<div class="split"><div class="panel">
+<div id="filters"><label for="q">Search</label><input id="q" type="search" placeholder="Name, operator or address">
+<details><summary>More filters</summary>
+<div class="row2"><div><label for="ft">Charger type</label><select id="ft"><option value="">Any</option></select></div>
+<div><label for="fk">Min power</label><select id="fk"><option value="0">Any</option><option value="7">7 kW+</option><option value="22">22 kW+</option><option value="50">50 kW+</option></select></div></div>
+<div class="row2"><div><label for="fv">Vehicle type</label><select id="fv"><option value="">Any</option><option>Car</option></select></div>
+<div><label for="fd">Details</label><select id="fd"><option value="">All stations</option><option value="1">With charger data</option></select></div></div></details>
+<p class="note" id="count" aria-live="polite" style="margin-top:12px"></p></div>
+<div id="list"></div><div id="detail" hidden></div></div>
+<div id="map" role="region" aria-label="Map of charging stations. The list beside it has the same stations."></div></div>
+</main></div><div class="sr" id="live" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data/stations.js"></script><script src="js/common.js"></script><script src="js/stations.js"></script></body></html>

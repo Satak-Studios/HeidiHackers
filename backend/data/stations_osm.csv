@@ -1,0 +1,4 @@
+station_id,station_name,latitude,longitude,operator,address,connector_type,rated_power_kw,quantity,access_restrictions,source_name,source_url,retrieval_date,last_verified_date,operational_status,coordinate_quality,data_kind
+OSM-node-3612553734,(unnamed),17.3649588,78.4749286,,,Unknown,,,,OpenStreetMap contributors (ODbL),https://www.openstreetmap.org/node/3612553734,2026-12-02T12:48:34.179160+00:00,,Unknown,,osm_record
+OSM-node-12990861171,TGRedCo,17.4943813,78.3499994,TGRedCo,,Unknown,,1,yes,OpenStreetMap contributors (ODbL),https://www.openstreetmap.org/node/12990861171,2026-12-02T12:48:34.179160+00:00,,Unknown,,osm_record
+OSM-way-1299079174,FreshBus Charging Point,17.4048114,78.3333396,FreshBus Charging Point,,Unknown,,,private,OpenStreetMap contributors (ODbL),https://www.openstreetmap.org/way/1299079174,2026-12-02T12:48:34.179160+00:00,,Unknown,,osm_record

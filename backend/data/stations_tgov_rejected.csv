@@ -1,0 +1,26 @@
+Index,sno,name,state,district,address,lat,lon,owner,reason
+10,11,IOCL Sai baba Filling point varni,Telangana,Nizamabad,Varni S N Puram Nizamabad Telangana,18.5326769,75.7871246,TATA Power Company Limited,outside Telangana range
+26,27,OPDSS Hotels &Resorts NH 65 Budhera,Telangana,Sanga Reddy,"NH 65 Near kamkol roll plaza Budhera, marpally road, telangana- 502345",NA,NA,TATA Power Company Limited,"lat unparseable, lon unparseable"
+90,91,Plot Doc. No: 7519/2019,Telangana,Jangaon,"Plot Doc. No: 7519/2019,Chagal
+,Station Ghanpur,Jangaon",NA,NA,Sri Kartikeya EV Motors Pvt Ltd,"lat unparseable, lon unparseable"
+95,96,"Puppalguda Village, Sy No.297, Gandipet, Narsingi",Telangana,Hyderabad,"Puppalguda Village, Sy No.297, Gandipet, Narsingi,Ranga Reddy",17.2417.0N,78.2000.1 E,Fresh Bus Private Limited,"lat unparseable, lon unparseable"
+143,144,"Beside NH 65, Sy No. 256/2/1/2, Barakath gudem, Munagala, Suryapet",Telangana,Suryapet,"Beside NH 65, Sy No. 256/2/1/2, Barakath gudem, Munagala, Suryapet",,,G & T EV Charging Station and Food Court,"lat missing, lon missing"
+246,247,TSTRANSCO,Telangana,Hyderabad,"Transmission Corporation of Telangana Limited, Vidyut Soudha, Khairatabad, Hyderabad-
+500082",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+247,248,NSIC,Telangana,Hyderabad,"Near Radhika Movieplex, Electronic Complex, Kamalanagar, Kushaiguda,
+Hyderabad, Telangana 500062",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+250,251,TSTRANSCO,Telangana,Hyderabad,"Transmission Corporation of Telangana Limited, Vidyut Soudha, Khairatabad, Hyderabad-
+500082",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+255,256,RTC- Musheerabad,Telangana,Hyderabad,"Vidya Nagar Rd, Zamistanpur, Hyderabad, Telangana 500020",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+256,257,RTC- Musheerabad,Telangana,Hyderabad,"Vidya Nagar Rd, Zamistanpur, Hyderabad, Telangana 500020",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+257,258,CITD,Telangana,Hyderabad,"Cross Roads, IDA, Balanagar, Hyderabad, Telangana 500037",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+258,259,CITD,Telangana,Hyderabad,"Cross Roads, IDA, Balanagar, Hyderabad, Telangana 500037",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+259,260,CIPET,Telangana,Hyderabad,"Ind Phase II, Hyderabad, Telangana 50005",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+260,261,CIPET,Telangana,Hyderabad,"Ind Phase II, Hyderabad, Telangana 50005",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+261,262,NI-MSME,Telangana,Hyderabad,"Street Number 4, Rahmat Nagar, Yousufguda, Hyderabad, Telangana 500045",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+262,263,NI-MSME,Telangana,Hyderabad,"Street Number 4, Rahmat Nagar, Yousufguda, Hyderabad, Telangana 500045",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+263,264,BRK Bhavan Secretariat,Telangana,Hyderabad,"NH 44, Hill Fort, Adarsh Nagar, Hyderabad, Telangana 500063",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+264,265,BRK Bhavan Secretariat,Telangana,Hyderabad,"NH 44, Hill Fort, Adarsh Nagar, Hyderabad, Telangana 500063",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+265,266,Indian Institute of Health and Family Welfare,Telangana,Hyderabad,"Vengal Rao Nagar, opposite Ramalayam, Hyderabad, Andhra Pradesh 500038",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+266,267,Indian Institute of Health and Family Welfare,Telangana,Hyderabad,"Vengal Rao Nagar, opposite Ramalayam, Hyderabad, Andhra Pradesh 500038",NA,NA,TGREDCO/REIL,"lat unparseable, lon unparseable"
+270,271,Jubillee bus stand,Telangana,Hyderabad,"Gandhi Nagar, Nehru Nagar Colony, West Marredpally, Secunderabad, Telangana 500026",,,Jubillee bus stand,"lat missing, lon missing"

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Charging stations · ShakthiNav</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/layout.css">
+</head><body data-page="stations">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+<nav id="side" class="side" aria-label="Main menu"></nav>
+<main id="main" tabindex="-1">
+<div class="page-head">
+<div><h1>Charging stations</h1>
+<p class="lede">Find a charger by location, type, power and vehicle. Select a station for its details.</p></div>
+<div class="top-tools" aria-label="Demonstration overlays">
+<label class="toggle-card"><input type="checkbox" id="status-sim"> <span><b>Simulate status</b><small>Demo only</small></span></label>
+<label class="toggle-card"><input type="checkbox" id="connector-sim"> <span><b>Illustrative connectors</b><small>Synthetic only</small></span></label>
+</div></div>
+<div class="split">
+<div class="panel" id="listPanel">
+<details class="filters" id="filters" open><summary>Filters</summary>
+<label for="q">Search name, operator or address</label><input id="q" type="search" placeholder="Station name, operator or locality…">
+<div class="row2"><div><label for="ft">Charger type</label><select id="ft"><option value="">Any</option></select></div>
+<div><label for="fk">Charging speed</label><select id="fk"><option value="0">Any</option><option value="7">7 kW and up</option><option value="22">22 kW and up (fast)</option><option value="50">50 kW and up (rapid)</option></select></div></div>
+<div class="row2"><div><label for="fv">Vehicle type</label><select id="fv"><option value="">Any</option><option>Car</option></select></div>
+<div><label for="fd">Details</label><select id="fd"><option value="">All stations</option><option value="1">With charger data</option></select></div></div>
+<p class="sim-callout" id="status-sim-note" hidden><b>SIMULATION MODE:</b> Operational statuses are generated for demonstration. They are not live or verified and are excluded from confidence, connector-supply and gap calculations.</p>
+<p class="sim-callout" id="connector-sim-note" hidden><b>SYNTHETIC DEMO MODE:</b> Connector types, power ratings and quantities are illustrative only. They are not station facts and are excluded from source-data exports and confidence calculations.</p>
+<details class="filter-group"><summary>Map overlays</summary>
+<label class="check-row"><input type="checkbox" id="show-mech"> Example EV mechanics <span class="pill warn">Illustrative</span></label>
+<label class="check-row"><input type="checkbox" id="show-p2p"> Example P2P charging hosts <span class="pill warn">Illustrative</span></label>
+</details>
+<details class="filter-group"><summary>Your location &amp; nearby chargers</summary>
+<div class="row2"><button class="btn" id="btn-locate" style="margin:0">Use my location</button><button class="btn alt" id="btn-pick" style="margin:0">Pick on map</button></div>
+<label for="radius">Radius</label><select id="radius"><option value="1">Within 1 km</option><option value="3" selected>Within 3 km</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option><option value="25">Within 25 km</option></select>
+<label class="check-row"><input type="checkbox" id="only-near"> Show only chargers within the radius</label>
+<p class="note" id="loc-msg">Location not set.</p><div id="nearest" hidden></div>
+</details>
+<details class="filter-group"><summary>Demand &amp; clustering</summary>
+<label for="scenario">Demand scenario</label>
+<select id="scenario" aria-label="Demand scenario"><option value="low">Low growth (15% a year)</option><option value="base" selected>Base growth (25% a year)</option><option value="high">High growth (35% a year)</option></select>
+<p class="note" id="scenario-note"></p>
+<label class="check-row"><input type="checkbox" id="show-clusters"> Show DBSCAN clusters</label>
+<label for="eps">Cluster radius ε: <b id="eps-val">2.5</b> km (MinPts 4)</label><input id="eps" type="range" min="0.3" max="6" step="0.1" value="2.5">
+<p class="note" id="cluster-note"></p>
+</details>
+</details>
+<p class="count-bar" id="count" aria-live="polite"></p>
+<div id="list" class="station-list"></div><div id="detail" hidden></div>
+</div>
+<div class="map-wrap">
+<div id="map" role="region" aria-label="Map of charging stations. The list beside it has the same stations."></div>
+<details class="map-legend" open aria-label="Map legend">
+<summary>Map legend</summary>
+<div class="legend-body">
+<div><i class="legend-dot unknown"></i> Solid dot = real station location</div>
+<div><i class="legend-dot operational"></i> Green fill = operational</div>
+<div><i class="legend-dot unavailable"></i> Red fill = not operational</div>
+<div><i class="legend-dot unknown"></i> Grey fill = unknown status</div>
+<div><i class="legend-dot mechanic"></i> Example EV mechanic</div>
+<div><i class="legend-dot p2p"></i> Example P2P host</div>
+<div><i class="legend-ring"></i> Community report indicator</div>
+<div><i class="legend-dash"></i> Cluster / isolated station marker</div>
+<small>Simulation and example layers are labelled; they are not verified live data.</small>
+</div></details></div>
+</div>
+<p class="data-footnote" id="banner"></p>
+</main></div>
+<dialog id="report-dialog" aria-labelledby="report-title">
+<h3 id="report-title">Report current status</h3>
+<p class="note" id="report-location-note"></p>
+<div id="otp-block" hidden>
+<div class="row2"><input id="report-phone" placeholder="Mobile number (10 digits)" inputmode="numeric" aria-label="Mobile number"><button class="btn alt" id="btn-send-otp" style="margin:0">Send OTP</button></div>
+<div class="row2" style="margin-top:8px"><input id="report-otp" placeholder="6-digit OTP" inputmode="numeric" aria-label="OTP"><button class="btn alt" id="btn-verify-otp" style="margin:0">Verify</button></div>
+<p class="note" id="otp-message"></p></div>
+<label for="report-status">Status</label><select id="report-status"></select>
+<label for="report-captcha"><span id="captcha-question"></span></label><input id="report-captcha" inputmode="numeric" placeholder="Answer">
+<input id="report-website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+<label id="test-mode-row" class="check-row" hidden><input type="checkbox" id="report-test-checkbox"> Test mode: treat my location as this charger</label>
+<p class="note" id="report-message" aria-live="polite"></p>
+<div class="row2"><button class="btn" id="btn-submit-report">Submit report</button><button class="btn alt" id="btn-close-report">Close</button></div>
+</dialog>
+<div class="sr" id="live" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="js/data.js"></script>
+<script src="js/zones.js"></script>
+<script src="js/common.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/examples.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/stations.js"></script>
+</body></html>

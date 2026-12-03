@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+pandas
+numpy
+scikit-learn
+requests
+pytest
+httpx
+# Add later, when zone boundaries are joined:
+# geopandas
+# shapely

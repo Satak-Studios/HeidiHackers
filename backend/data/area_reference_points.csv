@@ -1,0 +1,101 @@
+station_id,station_name,latitude,longitude,operator,address,connector_type,rated_power_kw,quantity,access_restrictions,source_name,source_url,retrieval_date,last_verified_date,operational_status,coordinate_quality,data_kind
+AREA-001,GVK One Mall Banjara Hills,17.4155,78.4487,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-002,Jubilee Hills Check Post,17.4326,78.4071,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-003,Somajiguda Circle,17.4239,78.4580,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-004,Begumpet Airport Road,17.4435,78.4676,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-005,Secunderabad Clock Tower,17.4399,78.4983,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-006,Paradise Circle,17.4416,78.4870,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-007,Punjagutta,17.4260,78.4510,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-008,Ameerpet Metro,17.4375,78.4483,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-009,Lakdikapul,17.4047,78.4627,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-010,Khairatabad,17.4126,78.4620,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-011,Nampally Station,17.3920,78.4690,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-012,Abids,17.3910,78.4745,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-013,Tank Bund,17.4150,78.4730,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-014,Charminar,17.3616,78.4747,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-015,Koti,17.3850,78.4867,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-016,Banjara Hills Road 12,17.4140,78.4350,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-017,Film Nagar,17.4150,78.4100,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-018,Yousufguda,17.4350,78.4250,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-019,Srinagar Colony,17.4250,78.4400,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-020,Masab Tank,17.4000,78.4580,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-021,HITEC City Cyber Towers,17.4510,78.3810,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-022,Inorbit Mall Madhapur,17.4340,78.3860,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-023,Durgam Cheruvu,17.4370,78.3910,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-024,Mindspace Raheja,17.4430,78.3770,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-025,Gachibowli Stadium,17.4400,78.3480,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-026,DLF Gachibowli,17.4180,78.3480,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-027,Financial District,17.4170,78.3420,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-028,Wipro Circle,17.4350,78.3400,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-029,Kondapur,17.4650,78.3640,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-030,Kothaguda,17.4720,78.3720,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-031,Miyapur Metro,17.4968,78.3569,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-032,KPHB Colony,17.4930,78.3910,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-033,Forum Sujana Mall,17.4940,78.3990,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-034,Kukatpally Y Junction,17.4840,78.4140,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-035,Nizampet,17.5120,78.3860,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-036,Bachupally,17.5380,78.3600,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-037,Lingampally,17.4930,78.3190,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-038,Tellapur,17.4540,78.2990,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-039,Manikonda,17.4040,78.3830,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-040,Narsingi,17.3880,78.3590,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-041,Kokapet,17.4000,78.3300,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-042,Appa Junction,17.3650,78.4030,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-043,Tolichowki,17.4030,78.4140,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-044,Shaikpet,17.4080,78.4020,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-045,Mehdipatnam,17.3950,78.4400,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-046,Attapur,17.3660,78.4260,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-047,Rajendranagar,17.3230,78.4000,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-048,Kismatpur,17.3560,78.3780,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-049,Shamshabad Town,17.2650,78.3950,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-050,RGIA Airport,17.2403,78.4294,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-051,Aramghar,17.3300,78.4550,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-052,Uppal Stadium,17.4010,78.5600,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-053,Uppal X Roads,17.3980,78.5530,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-054,Habsiguda,17.4150,78.5400,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-055,Tarnaka,17.4270,78.5300,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-056,Nacharam,17.4300,78.5550,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-057,Mallapur,17.4350,78.5760,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-058,Ramanthapur,17.3960,78.5420,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-059,LB Nagar,17.3470,78.5520,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-060,Nagole,17.3720,78.5600,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-061,Vanasthalipuram,17.3300,78.5750,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-062,Dilsukhnagar,17.3690,78.5240,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-063,Kothapet,17.3680,78.5400,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-064,Malakpet,17.3750,78.5000,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-065,Saroor Nagar,17.3500,78.5300,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-066,Hayathnagar,17.3280,78.6020,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-067,Boduppal,17.4120,78.5880,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-068,Pocharam,17.4170,78.6100,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-069,Ghatkesar,17.4500,78.6840,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-070,Kushaiguda,17.4900,78.5600,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-071,ECIL,17.4710,78.5700,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-072,Sainikpuri,17.4850,78.5500,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-073,Alwal,17.5000,78.5100,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-074,Bowenpally,17.4720,78.4780,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-075,Trimulgherry,17.4650,78.5000,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-076,Kompally,17.5390,78.4850,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-077,Medchal,17.6290,78.4810,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-078,Suchitra,17.5000,78.4600,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-079,Jeedimetla,17.5200,78.4500,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-080,Quthbullapur,17.5100,78.4680,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-081,Shamirpet,17.5900,78.5700,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-082,Dundigal,17.5990,78.4350,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-083,Balanagar,17.4760,78.4440,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-084,Moosapet,17.4650,78.4200,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-085,Sanath Nagar,17.4560,78.4380,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-086,Bahadurpally,17.5450,78.4400,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-087,Malkajgiri,17.4560,78.5300,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-088,Neredmet,17.4800,78.5300,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-089,Warasiguda,17.4250,78.5000,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-090,Musheerabad,17.4090,78.4950,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-091,Patancheru,17.5300,78.2650,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-092,Isnapur,17.5360,78.2150,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-093,Shadnagar,17.0700,78.2000,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-094,Chevella,17.3070,78.1350,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-095,Ibrahimpatnam,17.2200,78.6700,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-096,Pedda Amberpet,17.3800,78.6900,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-097,Bhongir,17.5100,78.8890,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-098,Keesara,17.5100,78.6900,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-099,Moinabad,17.3000,78.2800,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
+AREA-100,Shankarpally,17.4600,78.1400,,,,,,,ShakthiNav demo list (no external source recorded),,,,,centroid_fallback,area_reference_point
