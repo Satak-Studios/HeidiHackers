@@ -12,13 +12,13 @@ const STATUS_COLOUR = { "Operational": "#14794f", "Not Operational": "#b3261e", 
 const chargerTypes = [...new Set(DATA.flatMap(s => s.conn.map(c => c.type)).filter(t => t && t !== "Unknown"))].sort();
 $("#ft").innerHTML += chargerTypes.map(t => `<option>${esc(t)}</option>`).join("");
 $("#banner").textContent = ACTIVE_CUSTOM
-  ? `Custom CSV active: ${DATA.length} sites loaded from "${ACTIVE_CUSTOM.name}" in this browser. Use "Reset to Hyderabad" in the menu or filters to restore the bundled ${BUNDLED_COUNT}-site dataset.`
+  ? `Custom CSV active: ${DATA.length} sites loaded from "${ACTIVE_CUSTOM.name}" in this browser. Use the dataset switcher in the menu or filters to switch back to the bundled ${BUNDLED_COUNT}-site dataset.`
   : `Data note: ${DATA.length} sites from Open Charge Map, OpenStreetMap and the Telangana April 2024 list. Most sources do not report ` +
     `charger type, power or vehicle brands ("Not reported"). Source statuses are not live; queues and booking are simulated placeholders.`;
 
 if ($("#btn-map-reset")) $("#btn-map-reset").hidden = !ACTIVE_CUSTOM;
 if ($("#btn-map-sample")) $("#btn-map-sample").onclick = () => CustomDataset.downloadSample();
-if ($("#btn-map-reset")) $("#btn-map-reset").onclick = () => { CustomDataset.clear(); location.reload(); };
+if ($("#btn-map-reset")) $("#btn-map-reset").onclick = () => { CustomDataset.setActive("hyd"); location.reload(); };
 if ($("#btn-map-csv")) $("#btn-map-csv").onclick = () => {
   const file = $("#map-csv-file").files && $("#map-csv-file").files[0];
   if (!file) { $("#map-csv-msg").textContent = "Choose a .csv file first."; return; }

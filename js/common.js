@@ -54,23 +54,75 @@ function normalizeStatus(raw) {
 }
 
 const CustomDataset = {
-  key: "shakthinav.customDataset",
-  load() {
+  key: "shakthinav.customDatasets",
+  legacyKey: "shakthinav.customDataset",
+  loadState() {
     try {
-      const d = JSON.parse(localStorage.getItem(this.key));
-      return d && Array.isArray(d.rows) && d.rows.length ? d : null;
-    } catch (e) { return null; }
+      const raw = localStorage.getItem(this.key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.list)) {
+          return { activeId: parsed.activeId || "hyd", list: parsed.list };
+        }
+      }
+      // Migrate legacy single-CSV storage if present
+      const leg = localStorage.getItem(this.legacyKey);
+      if (leg) {
+        const d = JSON.parse(leg);
+        if (d && Array.isArray(d.rows) && d.rows.length) {
+          const item = { id: "csv-1", ...d };
+          const state = { activeId: item.id, list: [item] };
+          localStorage.setItem(this.key, JSON.stringify(state));
+          localStorage.removeItem(this.legacyKey);
+          return state;
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return { activeId: "hyd", list: [] };
   },
-  save(payload) {
+  saveState(state) {
     try {
-      localStorage.setItem(this.key, JSON.stringify(payload));
+      localStorage.setItem(this.key, JSON.stringify(state));
       return { ok: true };
     } catch (e) {
-      return { ok: false, error: "Could not save CSV to browser storage (file may be too large)." };
+      return { ok: false, error: "Could not save CSV to browser storage (storage quota exceeded)." };
     }
   },
+  list() {
+    return this.loadState().list;
+  },
+  getActiveId() {
+    return this.loadState().activeId || "hyd";
+  },
+  load() {
+    const st = this.loadState();
+    if (!st.activeId || st.activeId === "hyd") return null;
+    return st.list.find(item => item.id === st.activeId) || null;
+  },
+  save(payload) {
+    const st = this.loadState();
+    const existingIdx = st.list.findIndex(item => item.name.toLowerCase() === (payload.name || "").toLowerCase());
+    const id = existingIdx >= 0 ? st.list[existingIdx].id : ("csv-" + Date.now().toString(36));
+    const entry = { id, ...payload };
+    if (existingIdx >= 0) st.list[existingIdx] = entry;
+    else st.list.push(entry);
+    st.activeId = id;
+    return this.saveState(st);
+  },
+  setActive(id) {
+    const st = this.loadState();
+    st.activeId = (id && st.list.some(item => item.id === id)) ? id : "hyd";
+    this.saveState(st);
+  },
+  remove(id) {
+    const st = this.loadState();
+    st.list = st.list.filter(item => item.id !== id);
+    if (st.activeId === id) st.activeId = "hyd";
+    this.saveState(st);
+  },
   clear() {
-    try { localStorage.removeItem(this.key); } catch (e) { /* ignore */ }
+    // Non-destructive switch back to Hyderabad while retaining saved CSVs
+    this.setActive("hyd");
   },
   parseCsv(text, fileName) {
     const table = parseCsvRows(text);
@@ -179,14 +231,25 @@ function buildNav() {
     `<button class="menu-toggle" aria-expanded="false" aria-controls="side">Menu</button>` +
     NAV.map(n => `<a href="${n.href}"${n.id === page ? ' aria-current="page"' : ""}>` +
       `<span>${esc(n.label)}${n.badge && count ? ` (${count})` : ""}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ""}</a>`).join("") +
-    (ACTIVE_CUSTOM
-      ? `<div class="custom-nav-box"><b>Custom CSV active</b><small>${esc(ACTIVE_CUSTOM.name)} · ${DATA.length} sites</small><button class="btn alt" id="reset-custom-nav" type="button">Reset to Hyderabad</button></div>`
-      : "") +
+    (() => {
+      const savedList = CustomDataset.list();
+      if (!savedList.length) return "";
+      const activeId = CustomDataset.getActiveId();
+      const opts = `<option value="hyd"${activeId === "hyd" ? " selected" : ""}>Hyderabad (${BUNDLED_COUNT} sites)</option>` +
+        savedList.map(d => `<option value="${esc(d.id)}"${activeId === d.id ? " selected" : ""}>${esc(d.name)} (${d.rows.length} sites)</option>`).join("");
+      return `<div class="custom-nav-box">` +
+        `<b>${ACTIVE_CUSTOM ? "Custom CSV active" : "Saved datasets"}</b>` +
+        `<select id="dataset-switcher" aria-label="Switch active dataset">${opts}</select>` +
+        (ACTIVE_CUSTOM ? `<button class="btn alt" id="reset-custom-nav" type="button">Switch to Hyderabad</button>` : "") +
+        `</div>`;
+    })() +
     `<div class="foot">HeidiHackers · Techfest IIT Bombay</div>`;
   const side = $("#side"), toggle = $(".menu-toggle", side);
   toggle.onclick = () => { const open = side.classList.toggle("open"); toggle.setAttribute("aria-expanded", open); };
+  const sw = $("#dataset-switcher", side);
+  if (sw) sw.onchange = () => { CustomDataset.setActive(sw.value); location.reload(); };
   const resetNav = $("#reset-custom-nav", side);
-  if (resetNav) resetNav.onclick = () => { CustomDataset.clear(); location.reload(); };
+  if (resetNav) resetNav.onclick = () => { CustomDataset.setActive("hyd"); location.reload(); };
 }
 
 /* ---------------- bookings (placeholder, stored in this browser only) ---------------- */

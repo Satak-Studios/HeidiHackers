@@ -14,8 +14,35 @@ if (ACTIVE_CUSTOM) {
   $("#csv-status").textContent = `Currently using the bundled Hyderabad dataset (${BUNDLED_COUNT} sites).`;
 }
 
+
+function renderSavedDatasets() {
+  const host = $("#saved-csv-list");
+  if (!host) return;
+  const list = CustomDataset.list();
+  if (!list.length) { host.innerHTML = ""; return; }
+  const activeId = CustomDataset.getActiveId();
+  host.innerHTML =
+    `<div class="saved-ds-wrap"><div class="saved-ds-head"><b>Saved datasets in this browser</b><span>Switch anytime without re-uploading</span></div>` +
+    `<div class="saved-ds-row${activeId === "hyd" ? " is-active" : ""}">` +
+    `<div><b>Hyderabad (bundled)</b> <span class="mut">· ${BUNDLED_COUNT} sites</span></div>` +
+    `<div class="saved-ds-actions">${activeId === "hyd" ? `<span class="badge ok">ACTIVE</span>` : `<button class="btn alt btn-sm" type="button" data-switch="hyd">Use</button>`}</div>` +
+    `</div>` +
+    list.map(d => {
+      const isAct = activeId === d.id;
+      return `<div class="saved-ds-row${isAct ? " is-active" : ""}">` +
+        `<div><b>${esc(d.name)}</b> <span class="mut">· ${d.rows.length} sites</span></div>` +
+        `<div class="saved-ds-actions">` +
+        (isAct ? `<span class="badge ok">ACTIVE</span>` : `<button class="btn alt btn-sm" type="button" data-switch="${esc(d.id)}">Use</button>`) +
+        `<button class="btn alt btn-sm btn-del-csv" type="button" data-del="${esc(d.id)}" title="Delete saved CSV">Delete</button>` +
+        `</div></div>`;
+    }).join("") + `</div>`;
+  $$("[data-switch]", host).forEach(b => b.onclick = () => { CustomDataset.setActive(b.dataset.switch); location.reload(); });
+  $$("[data-del]", host).forEach(b => b.onclick = () => { CustomDataset.remove(b.dataset.del); location.reload(); });
+}
+renderSavedDatasets();
+
 $("#btn-sample-csv").onclick = () => CustomDataset.downloadSample();
-$("#btn-reset-csv").onclick = () => { CustomDataset.clear(); location.reload(); };
+$("#btn-reset-csv").onclick = () => { CustomDataset.setActive("hyd"); location.reload(); };
 $("#btn-load-csv").onclick = () => {
   const file = $("#csv-file").files && $("#csv-file").files[0];
   if (!file) { $("#csv-status").textContent = "Please choose a .csv file first."; return; }

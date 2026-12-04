@@ -350,3 +350,14 @@ h2.sec-hd{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:18.5p
 }
 @media (max-width:900px){
 }
+
+/* ---- Multi-CSV dataset switcher ---- */
+.custom-nav-box select{width:100%;margin:5px 0 6px;padding:5px 7px;font-size:12px;border:1px solid #9cc7e4;border-radius:6px;background:#ffffff;color:#17384c}
+.saved-ds-wrap{margin-top:12px;border-top:1px dashed #bddbf0;padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.saved-ds-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12.5px;margin-bottom:2px}
+.saved-ds-head span{color:var(--muted);font-size:11.5px}
+.saved-ds-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#ffffff;border:1px solid #d2e6f5;border-radius:8px;padding:7px 10px;font-size:12.5px}
+.saved-ds-row.is-active{border-color:#5b9bd5;background:#f2f9ff}
+.saved-ds-actions{display:flex;align-items:center;gap:6px}
+.btn-sm{padding:3px 9px;font-size:11.5px;margin-top:0}
+.btn-del-csv{color:#9e1f18;border-color:#e5b3b0}
