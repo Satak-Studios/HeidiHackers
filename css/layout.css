@@ -317,3 +317,36 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 @media (max-width:900px){
   .zone-ref-list{grid-template-columns:1fr}
 }
+
+/* ---- Clean RTA zone guide & high-visibility section headings ---- */
+.zone-strip{background:#eef7fe;border:1px solid #9cc7e6;border-radius:10px;padding:12px 14px;margin:12px 0 18px}
+.zone-strip-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:9px}
+.zone-strip-head b{font-size:14px;color:#17384c}
+.zone-strip-head span{font-size:12px;color:#4f687a}
+.zone-strip-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.zone-pill-card{background:#ffffff;border:1px solid #d5e6f3;border-radius:8px;padding:8px 10px;min-width:0}
+.zone-pill-top{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin-bottom:3px;flex-wrap:wrap}
+.zone-pill-top b{font-size:13px;color:#17384c}
+.zone-pill-top span{font-size:11px;color:#526b7c;font-variant-numeric:tabular-nums}
+.zone-pill-areas{font-size:12px;color:#415b6d;line-height:1.35}
+
+h2.sec-hd{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:18.5px;font-weight:700;color:#102b3d;margin:26px 0 6px;padding:7px 12px;background:#f3f9fe;border-left:4px solid var(--blue-deep,#517891);border-radius:0 8px 8px 0}
+.sec-num{display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;color:#17384c;background:#d8ecfa;border:1px solid #a8cde8;border-radius:6px;padding:1px 6px;letter-spacing:.02em}
+
+@media (max-width:1100px){
+  .zone-strip-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:700px){
+  .zone-strip-grid{grid-template-columns:1fr}
+  h2.sec-hd{font-size:16.5px;padding:6px 10px}
+}
+
+/* ---- Dropdown zone list + tile-based zone planning analysis ---- */
+.zone-toolbar{display:flex;flex-direction:column;gap:12px;margin:8px 0 12px}
+.zone-select-wrap{max-width:520px}
+.zone-select-wrap label{margin-top:0;font-size:12.5px;font-weight:600;color:var(--side-text)}
+.zone-select-wrap select{width:100%;padding:8px 10px;border:1px solid #9dc5e2;border-radius:8px;background:#ffffff;color:var(--text);font-size:13px}
+@media (max-width:1100px){
+}
+@media (max-width:900px){
+}

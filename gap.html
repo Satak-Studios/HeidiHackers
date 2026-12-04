@@ -21,16 +21,30 @@
 <div id="real-dashboard">
 <p class="info-strip">Zones are approximate (nearest anchor, no official RTA polygons yet). EV figures are VAHAN registrations for 2025–26, not the full active fleet. This page does not compute a real-world gap score G because source confidence C is below 0.60.</p>
 <div class="kpis" id="kpis"></div>
+<div id="top-zone-guide" class="zone-strip"></div>
 
-<h2>Planner recommendations <span class="pill mut">Data-first · Real mode</span></h2>
+<h2 class="sec-hd"><span class="sec-num">01</span> Planner recommendations <span class="pill mut">Data-first · Real mode</span></h2>
 <p class="note">Prioritized first for municipal &amp; ULB planners: because real-source confidence C is below 0.60, ShakthiNav suppresses final gap verdicts and ranks zones by EV registration pressure (EVs per site &amp; YoY growth) to guide field verification first.</p>
+<div class="zone-toolbar">
+<div class="zone-select-wrap">
+<label for="zone-select">Filter / inspect zone</label>
+<select id="zone-select">
+<option value="ALL">All 5 RTA zones (TG9–TG13)</option>
+<option value="TG9">Central (TG9) — Somajiguda, Banjara Hills, Jubilee Hills</option>
+<option value="TG10">North (TG10) — Secunderabad, Trimulgherry, Malkajgiri</option>
+<option value="TG11">East (TG11) — Malakpet, Dilsukhnagar, Nagole</option>
+<option value="TG12">South (TG12) — Charminar / Old City, Falaknuma, Chandrayangutta</option>
+<option value="TG13">West (TG13) — Tolichowki, Mehdipatnam, Gachibowli, Hitech City, Kondapur</option>
+</select>
+</div>
+</div>
 <div class="rec-grid" id="real-rec-grid"></div>
 
-<h2>Zone summary &amp; EVs per station</h2>
+<h2 class="sec-hd"><span class="sec-num">02</span> Zone summary &amp; EVs per station</h2>
 <p class="note">A zone is classified only when real-source data confidence C reaches 0.60. Below 0.60, gap severity is suppressed and shown as Insufficient data.</p>
 <div class="card scroll"><table id="zone-table"></table></div>
 
-<h2>Future charging requirement <span class="pill warn">Indicative</span></h2>
+<h2 class="sec-hd"><span class="sec-num">03</span> Future charging requirement <span class="pill warn">Indicative</span></h2>
 <p class="note" id="req-note">E0 is EVs registered in 2025–26, and most stations do not report connector counts. Existing connectors are undercounted so extra needed is an upper bound.</p>
 <div class="card">
 <div class="row4">
@@ -44,23 +58,23 @@
 <p class="note">Target = ceil(E0 × (1+g)^t ÷ r) · Extra = max(0, Target − existing usable connectors) · Sites = ceil(Extra ÷ k). Usable: operational 1.0, unknown 0.5, not operational 0.0.</p>
 </div>
 
-<h2>Stations per 10,000 registered EVs <span class="pill warn">Sensitivity view</span></h2>
+<h2 class="sec-hd"><span class="sec-num">04</span> Stations per 10,000 registered EVs <span class="pill warn">Sensitivity view</span></h2>
 <p class="note">Counts site locations, not connectors. Use it to spot zones to investigate, not as a final gap verdict.</p>
 <div class="card"><div class="bars" id="sens-bars"></div></div>
 
-<h2>DBSCAN sensitivity</h2>
+<h2 class="sec-hd"><span class="sec-num">05</span> DBSCAN sensitivity</h2>
 <p class="note">Haversine distance (Earth radius 6,371 km), MinPts = 4, run on the 284 real station coordinates.</p>
 <div class="card scroll"><table id="dbscan-table"></table></div>
 
-<h2>Where the data is missing</h2>
+<h2 class="sec-hd"><span class="sec-num">06</span> Where the data is missing</h2>
 <p class="note" id="cover-note">Share of real stations in each zone that report each field. Red bars are under 25%.</p>
 <div class="card scroll"><table id="cover-table"></table></div>
 
-<h2>Why confidence is low</h2>
+<h2 class="sec-hd"><span class="sec-num">07</span> Why confidence is low</h2>
 <p class="note">C = 0.35 coordinates + 0.25 metadata + 0.25 freshness + 0.15 boundary (each 0 to 1). The ~0.21 (21%) value reflects current source-data completeness, not a loading or calculation progress bar.</p>
 <div class="card scroll"><table id="conf-table"></table></div>
 
-<h2>What to fix first</h2>
+<h2 class="sec-hd"><span class="sec-num">08</span> What to fix first</h2>
 <div class="card"><ul class="todo" id="todo"></ul></div>
 </div>
 

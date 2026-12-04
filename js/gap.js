@@ -162,6 +162,7 @@ function renderRealDashboard(rows) {
     [0.5, 1, 2.5, 5].map(e => { const r = runDbscan(REAL_DATA, e); return `<tr><td>ε = ${e} km, MinPts = 4</td><td class="num">${r.clusters}</td><td class="num">${r.noise}</td><td class="num">${REAL_DATA.length - r.noise} (${pct((REAL_DATA.length - r.noise) / REAL_DATA.length)})</td></tr>`; }).join("");
 
   renderRealRequirement(rows);
+  renderTopZoneGuide(rows);
   renderRealRecommendations(rows);
 }
 
@@ -173,35 +174,36 @@ const ZONE_HUBS = {
   TG13: "IT/office campuses, malls & ORR access corridors (Gachibowli, HITEC City, Kondapur, Mehdipatnam)"
 };
 
-function buildZoneReferenceCard(rows) {
-  const outsideCount = REAL_DATA.filter(s => s.zone === "outside").length;
-  const dirMeta = {
-    TG9:  { compass: "Center", color: "#2b6cb0" },
-    TG10: { compass: "North",  color: "#2c7a7b" },
-    TG11: { compass: "East",   color: "#b7791f" },
-    TG12: { compass: "South",  color: "#9b2c2c" },
-    TG13: { compass: "West",   color: "#553c9a" }
-  };
-  const items = ZONES.map(z => {
-    const anchors = ZONE_ANCHORS.filter(([zid]) => zid === z.id).map(r => r[1]);
-    const row = rows.find(r => r.id === z.id);
-    const meta = dirMeta[z.id] || { compass: z.short, color: "#517891" };
-    return `<div class="zone-ref-item" style="--zc:${meta.color}">` +
-      `<div class="zone-ref-head"><b>${esc(z.short)} (${esc(z.id)})</b><span class="zone-ref-count">${row ? row.n : 0} sites · ${fmt(z.ev2025 + z.ev2026)} EVs</span></div>` +
-      `<div class="zone-ref-areas">${esc(anchors.join(" · "))}</div>` +
+function renderTopZoneGuide(rows) {
+  const host = $("#top-zone-guide");
+  if (!host) return;
+  const activeRows = rows || buildRealRows();
+  const pills = ZONES.map(z => {
+    const areas = ZONE_ANCHORS.filter(([zid]) => zid === z.id).map(r => r[1]).join(", ");
+    const row = activeRows.find(r => r.id === z.id);
+    return `<div class="zone-pill-card">` +
+      `<div class="zone-pill-top"><b>${esc(z.short)} (${esc(z.id)})</b><span>${row ? row.n : 0} sites · ${fmt(z.ev2025 + z.ev2026)} EVs</span></div>` +
+      `<div class="zone-pill-areas">${esc(areas)}</div>` +
       `</div>`;
   }).join("");
-  return `<div class="rec-card zone-ref-card">` +
-    `<div class="rec-head"><b>Hyderabad RTA Zone Guide (TG9–TG13)</b><span class="badge mode-real">APPROXIMATE ANCHORS</span></div>` +
-    `<p class="note" style="margin:0">Each station is assigned to its nearest RTA locality anchor within ${MAX_ANCHOR_KM} km (official GHMC/RTA boundary polygons pending). ${outsideCount} peripheral sites lie beyond ${MAX_ANCHOR_KM} km.</p>` +
-    `<div class="zone-ref-list">${items}</div>` +
-    `<div class="rec-foot">Use this reference to map Central, North, East, South, and West zone codes to Hyderabad localities.</div>` +
-    `</div>`;
+  host.innerHTML =
+    `<div class="zone-strip-head"><b>Where are the RTA zones?</b><span>Nearest-anchor approximation (TG9–TG13)</span></div>` +
+    `<div class="zone-strip-grid">${pills}</div>`;
 }
 
-function renderRealRecommendations(rows) {
+let selectedZoneFilter = "ALL";
+
+function renderRealZoneTilesAndDropdown(rows) {
+  const sel = $("#zone-select");
+  const gridEl = $("#real-rec-grid");
+  if (!gridEl) return;
+  if (sel) sel.value = selectedZoneFilter;
+
   const ranked = rows.slice().sort((a, b) => (b.evPerStation || 0) - (a.evPerStation || 0));
-  $("#real-rec-grid").innerHTML = buildZoneReferenceCard(rows) + ranked.map((z, idx) => {
+  const visibleRows = selectedZoneFilter === "ALL" ? ranked : ranked.filter(r => r.id === selectedZoneFilter);
+
+  gridEl.innerHTML = visibleRows.map(z => {
+    const idx = ranked.findIndex(r => r.id === z.id);
     const tier = idx === 0 ? ["p1", "bad", "Audit Priority 1"] : idx <= 2 ? ["p2", "sim", "Audit Priority 2"] : ["p3", "mode-real", "Audit Priority 3"];
     const missingMeta = z.st.filter(s => !s.known).length;
     return `<div class="rec-card ${tier[0]}">` +
@@ -219,6 +221,56 @@ function renderRealRecommendations(rows) {
       `<div class="rec-foot">Real-data audit priority · final gap score G remains suppressed until C ≥ 0.60.</div>` +
       `</div>`;
   }).join("");
+}
+
+function renderSimZoneTilesAndDetail(scoredZones, recLabel, tVal, kVal) {
+  const tilesEl = $("#sim-zone-tiles");
+  const detailEl = $("#sim-zone-detail");
+  if (!tilesEl || !detailEl) return;
+
+  tilesEl.innerHTML = scoredZones.map((z, idx) => {
+    const active = selectedZoneFilter === z.id ? " is-selected" : "";
+    return `<button type="button" class="zone-plan-tile${active}" data-zone="${esc(z.id)}">` +
+      `<div class="zt-head"><span class="zt-name">${esc(z.short)} (${esc(z.id)})</span><span class="zt-rank">P${idx + 1} · G ${z.G.toFixed(2)}</span></div>` +
+      `<div class="zt-kpi">${z.evPerConn.toFixed(1)} : 1 <span>EVs / usable charger</span></div>` +
+      `<div class="zt-meta">+${fmt(z.q.sites)} sites (+${fmt(z.q.extra)} conn) · ${z.substations} sub-stn</div>` +
+      `<div class="zt-areas">Capex est.: ₹${(z.q.sites * 19 / 100).toFixed(1)} Cr upstream</div>` +
+      `</button>`;
+  }).join("");
+
+  $$(".zone-plan-tile", tilesEl).forEach(btn => {
+    btn.onclick = () => {
+      const zId = btn.dataset.zone;
+      selectedZoneFilter = (selectedZoneFilter === zId) ? "ALL" : zId;
+      renderDashboard();
+    };
+  });
+
+  if (selectedZoneFilter === "ALL") {
+    detailEl.hidden = true;
+    detailEl.innerHTML = "";
+  } else {
+    const z = scoredZones.find(r => r.id === selectedZoneFilter);
+    if (z) {
+      const anchors = ZONE_ANCHORS.filter(([zid]) => zid === z.id).map(r => r[1]);
+      detailEl.hidden = false;
+      detailEl.innerHTML =
+        `<div class="zd-top"><b>${esc(z.short)} (${esc(z.id)}) — Scenario Planning Tile (${esc(recLabel)}, ${tVal} yrs, ${kVal} bays/site)</b>` +
+        `<button type="button" class="btn alt zd-clear" id="btn-clear-sim-zone">Show all 5 zones</button></div>` +
+        `<div class="zd-grid">` +
+        `<div><b>${z.evPerConn.toFixed(1)} : 1 (${z.mult.toFixed(1)}×)</b><span>EVs per usable charger vs target</span></div>` +
+        `<div><b>+${fmt(z.q.sites)} sites (+${fmt(z.q.extra)})</b><span>Recommended new ${kVal}-bay hubs &amp; connectors</span></div>` +
+        `<div><b>₹${(z.q.sites * 19 / 100).toFixed(1)} Cr</b><span>Indicative upstream infra (up to ₹${(z.q.sites * 19 * 0.8 / 100).toFixed(1)} Cr PM E-DRIVE)</span></div>` +
+        `</div>` +
+        `<p class="note" style="margin:8px 0 0"><b>Localities:</b> ${esc(anchors.join(", "))} · <b>Mix:</b> ~${fmt(z.dcFast)} DC Fast, ~${fmt(z.acDest)} AC Type 2, ~${fmt(z.acLight)} 2W/3W bays.</p>`;
+      const clr = $("#btn-clear-sim-zone");
+      if (clr) clr.onclick = () => { selectedZoneFilter = "ALL"; renderDashboard(); };
+    }
+  }
+}
+
+function renderRealRecommendations(rows) {
+  renderRealZoneTilesAndDropdown(rows);
 }
 
 function renderRealRequirement(rows) {
@@ -393,7 +445,10 @@ function renderSyntheticDashboard(realRows) {
     `<div><b>+${fmt(totalRecSites)} sites</b><span>+${fmt(totalRecExtra)} connectors (${recLabel}, ${tVal} yrs)</span></div>` +
     `<div><b>${fmtCrore(totalUpstreamLakhs)}</b><span>Est. upstream infra (up to ${fmtCrore(totalSubsidyLakhs)} PM E-DRIVE 80% support)</span></div>`;
 
-  $("#sim-rec-grid").innerHTML = buildZoneReferenceCard(simRows) + scoredZones.map((z, idx) => {
+  if ($("#zone-select")) $("#zone-select").value = selectedZoneFilter;
+  const simVisible = selectedZoneFilter === "ALL" ? scoredZones : scoredZones.filter(z => z.id === selectedZoneFilter);
+  $("#sim-rec-grid").innerHTML = simVisible.map(z => {
+    const idx = scoredZones.findIndex(r => r.id === z.id);
     const tier = idx === 0 ? ["p1", "bad", "Priority 1 · Urgent"] : idx <= 2 ? ["p2", "sim", "Priority 2 · High"] : ["p3", "mode-real", "Priority 3 · Planned"];
     const zUpstreamL = z.q.sites * UPSTREAM_LAKH_PER_SITE;
     const zSubL = zUpstreamL * PM_EDRIVE_SUBSIDY_RATE;
@@ -458,6 +513,7 @@ function renderSyntheticDashboard(realRows) {
 }
 
 function renderDashboard() {
+
   const realRows = buildRealRows();
   $("#real-dashboard").hidden = syntheticMode;
   $("#synthetic-dashboard-view").hidden = !syntheticMode;
@@ -487,5 +543,11 @@ $("#synthetic-dashboard").addEventListener("change", e => {
 $("#rec-growth").addEventListener("change", () => {
   if (syntheticMode) renderSyntheticDashboard(buildRealRows());
 });
+if ($("#zone-select")) {
+  $("#zone-select").addEventListener("change", e => {
+    selectedZoneFilter = e.target.value || "ALL";
+    renderDashboard();
+  });
+}
 
 renderDashboard();
