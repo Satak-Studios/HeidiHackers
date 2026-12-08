@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Any region · ShakthiNav</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="css/theme.css"><link rel="stylesheet" href="css/layout.css">
+</head><body data-page="region">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app"><nav id="side" class="side" aria-label="Main menu"></nav>
+<main id="main" tabindex="-1">
+<div class="page-head"><div><h1>Dashboard · Your data <span class="badge" id="mode"></span></h1>
+<p class="lede">Zones, scores and requirements for the active dataset. Upload or switch datasets on Data &amp; sources.</p></div></div>
+<div class="card"><details open><summary><b>EV counts and assumptions (optional)</b></summary>
+<p class="note">Type EV registrations per zone to unlock demand pressure and requirements. Saved in this browser only.</p>
+<div id="evbox" class="scroll" style="max-height:200px"></div>
+<p><button class="btn alt" id="b-sample" type="button" hidden>Fill synthetic sample EV counts</button></p>
+<label>EVs per connector <input type="number" id="a-r" value="40" min="5"></label>
+<label>years <input type="number" id="a-t" value="3" min="1" max="10"></label>
+<label>growth % per year <input type="number" id="a-g" value="25" min="0" max="100"></label>
+<label>connectors per station (assumed) <input type="number" id="a-k" value="2" min="1" max="10"></label></details></div>
+<div class="card" id="out"><p class="takeaway" id="take"></p>
+<div id="rmap" style="height:380px;border-radius:8px" role="region" aria-label="Zone map"></div>
+<div class="scroll"><table id="tbl"></table></div>
+<p class="note" id="note"></p><button class="btn alt" id="b-exp" type="button">Download zone table (CSV)</button></div>
+</main></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script>window.L||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>')</script>
+<script src="js/data.js"></script><script src="js/zones.js"></script><script src="js/common.js"></script><script src="js/analysis.js"></script>
+<script src="data/telangana_state.js"></script>
+<script>
+(function(){
+if(!ACTIVE_CUSTOM){location.replace("gap.html");return}
+function mean(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:0}
+function fmt(n){return Number(n).toLocaleString("en-IN")}
+var el=function(i){return document.getElementById(i)},num=function(i){return +el(i).value};
+var KEY="shakthinav.customEv."+CustomDataset.getActiveId(),EV={},map,layer,rows=[],synth=false;
+try{EV=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+var S=DATA.map(function(s){var k=s.conn||[];return{la:s.lat,lo:s.lon,zone:s.zone||"",status:s.status==="Unknown"?"":s.status,types:k.some(function(c){return c.type!=="Unknown"})?"x":"",kw:k.some(function(c){return c.kw})?"1":"",op:s.operator,ver:s.verified}});
+var hasZ=S.some(function(s){return s.zone}),G={};
+S.forEach(function(s){var z=hasZ?(s.zone||"Unassigned"):"Cell "+Math.floor(s.la/0.05)+"/"+Math.floor(s.lo/0.05);(G[z]=G[z]||[]).push(s)});
+var ZN=Object.keys(G);
+function title(){el("mode").textContent="DATASET: "+ACTIVE_CUSTOM.name+(synth?" · SYNTHETIC EV SAMPLE":"")}title();
+el("evbox").innerHTML=ZN.map(function(z){return '<label style="display:inline-block;margin:2px 10px 2px 0">'+esc(z)+' <input type="number" min="0" data-z="'+esc(z)+'" value="'+(EV[z]||"")+'" style="width:90px"></label>'}).join("");
+if(typeof TG_SAMPLE_EV!=="undefined"&&ZN.every(function(z){return TG_SAMPLE_EV[z]!==undefined}))el("b-sample").hidden=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(EV))}catch(e){}}
+function build(){
+ var r=num("a-r"),t=num("a-t"),gr=num("a-g")/100,k=num("a-k"),now=Date.now();
+ rows=ZN.map(function(z){var st=G[z],n=st.length,e=EV[z]>0?EV[z]:null;
+  var meta=mean(st.map(function(s){return [s.status,s.types,s.kw,s.op].filter(Boolean).length/4}));
+  var fr=mean(st.map(function(s){var d=Date.parse(s.ver);return isNaN(d)?0:Math.max(0,1-(now-d)/864e5/180)}));
+  var C=0.35*0.2+0.25*meta+0.25*fr+0.15*(hasZ?1:0.5),tg=e==null?null:Math.ceil(e*Math.pow(1+gr,t)/r);
+  return{z:z,n:n,la:mean(st.map(function(s){return s.la})),lo:mean(st.map(function(s){return s.lo})),e:e,evps:e==null?null:e/n,C:C,
+   miss:st.filter(function(s){return !(s.types||s.kw)}).length/n,extra:tg==null?null:Math.max(0,tg-n*k)}});
+ var ev=rows.filter(function(x){return x.e!=null});
+ var D=percentileRanksP95(ev.map(function(x){return x.evps})),M=percentileRanksP95(ev.map(function(x){return x.miss}));
+ ev.forEach(function(x,i){x.G=computeGapScore(D[i],0,M[i])});
+ rows.sort(function(a,b){return (b.evps||b.n/1e6)-(a.evps||a.n/1e6)});render()}
+function render(){
+ var ok=rows.filter(function(x){return x.C>=0.6}).length,hasEv=rows.some(function(x){return x.e!=null});
+ el("take").innerHTML="<b>"+rows.length+" zones, "+S.length+" stations.</b> "+(hasEv?"":"No EV counts entered, so this shows supply and data quality only. ")+ok+" of "+rows.length+" zones reach data confidence 0.60; the rest are ranked for audit and no gap is declared.";
+ el("tbl").innerHTML="<tr><th>Zone</th><th>Stations</th><th>EVs</th><th>EVs / station</th><th>Confidence C</th><th>Result</th><th>Extra connectors</th></tr>"+rows.map(function(x){
+  var res=x.C<0.6?"Insufficient data":(x.G==null?"Add EV counts":x.G>=0.66?"Priority review":x.G>=0.4?"Moderate":"Lower need");
+  return "<tr><td>"+esc(x.z)+"</td><td>"+x.n+"</td><td>"+(x.e==null?"–":fmt(x.e))+"</td><td>"+(x.evps==null?"–":fmt(Math.round(x.evps)))+"</td><td>"+x.C.toFixed(2)+"</td><td>"+res+"</td><td>"+(x.extra==null?"–":fmt(x.extra))+"</td></tr>"}).join("");
+ el("note").textContent="Zones come from the zone/district column in your file (or a 0.05° grid if there is none); map shading is nearest-zone-centre, so edges are approximate. Extra connectors = ceil(EVs × (1+g)^t ÷ r) − stations × assumed connectors.";
+ if(typeof L==="undefined")return;
+ if(!map){map=L.map("rmap");L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap contributors"}).addTo(map);layer=L.layerGroup().addTo(map)}
+ layer.clearLayers();
+ var b=L.latLngBounds(S.map(function(s){return [s.la,s.lo]})),sw=b.getSouthWest(),ne=b.getNorthEast(),step=Math.max(ne.lat-sw.lat,ne.lng-sw.lng,0.01)/50;
+ var vs=rows.map(function(x){return x.evps!=null?x.evps:x.n}),lo=Math.min.apply(null,vs),hi=Math.max.apply(null,vs);
+ for(var la=sw.lat;la<ne.lat+step;la+=step)for(var lg=sw.lng;lg<ne.lng+step;lg+=step){
+  var cl=la+step/2,cg=lg+step/2,best=null,d2n=1e9;
+  if(!S.some(function(s){return Math.abs(s.la-cl)<2*step&&Math.abs(s.lo-cg)<2*step}))continue;
+  rows.forEach(function(x){var d=(x.la-cl)*(x.la-cl)+(x.lo-cg)*(x.lo-cg);if(d<d2n){d2n=d;best=x}});
+  var v=best.evps!=null?best.evps:best.n;
+  L.rectangle([[la,lg],[la+step,lg+step]],{stroke:false,fillColor:"hsl(205,70%,"+(82-45*(hi>lo?(v-lo)/(hi-lo):0.5))+"%)",fillOpacity:0.5,interactive:false}).addTo(layer)}
+ S.forEach(function(s){L.circleMarker([s.la,s.lo],{radius:2.5,color:"#1d3342",weight:1,fillOpacity:0.8}).addTo(layer)});
+ rows.forEach(function(x){L.circleMarker([x.la,x.lo],{radius:0,opacity:0,fillOpacity:0}).bindTooltip(x.z+" · "+x.n+" stations"+(x.evps?" · "+Math.round(x.evps)+" EVs/station":"")+" · C "+x.C.toFixed(2),{permanent:rows.length<=12,direction:"center"}).addTo(layer)});
+ map.invalidateSize();map.fitBounds(b.pad(0.1),{animate:false})}
+el("evbox").addEventListener("input",function(e){var z=e.target.dataset.z;if(z===undefined)return;EV[z]=+e.target.value||undefined;save();build()});
+el("b-sample").onclick=function(){Object.keys(TG_SAMPLE_EV).forEach(function(z){EV[z]=TG_SAMPLE_EV[z]});save();synth=true;title();
+ document.querySelectorAll("#evbox input").forEach(function(i){i.value=EV[i.dataset.z]||""});build()};
+["a-r","a-t","a-g","a-k"].forEach(function(i){el(i).addEventListener("input",build)});
+el("b-exp").onclick=function(){var c="zone,stations,evs,evs_per_station,confidence,extra_connectors\n"+rows.map(function(x){return [JSON.stringify(x.z),x.n,x.e==null?"":x.e,x.evps==null?"":Math.round(x.evps),x.C.toFixed(2),x.extra==null?"":x.extra].join(",")}).join("\n");
+ var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([c],{type:"text/csv"}));a.download="shakthinav_zone_table.csv";a.click()};
+build();window.addEventListener("load",function(){if(map)map.invalidateSize()});
+})();
+</script></body></html>

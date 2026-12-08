@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard · Gap view · ShakthiNav</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/layout.css">
+</head><body data-page="gap">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+<nav id="side" class="side" aria-label="Main menu"></nav>
+<main id="main" tabindex="-1">
+<div class="page-head">
+<div>
+<div class="title-row"><h1>Dashboard · Gap view</h1><span id="mode-badge" class="badge mode-real">REAL SOURCE DATA</span></div>
+<p class="lede" id="gap-lede">Where our data is thin, zone by zone, so we know what to fix first. Gap severity and data confidence are kept separate.</p>
+</div>
+<label class="toggle-card scenario-toggle"><input type="checkbox" id="synthetic-dashboard"> <span><b>Show synthetic scenario</b><small>Switch to illustrative supply &amp; forecast view</small></span></label>
+</div>
+
+<!-- ================= REAL-DATA DASHBOARD VIEW ================= -->
+<div id="real-dashboard">
+<div class="kpis" id="kpis"></div>
+<div class="chart-grid">
+<section class="card chart-card"><h2>Data confidence</h2><p class="cap">Gap verdicts unlock only at C ≥ 0.60</p><div id="conf-panel"></div></section>
+<section class="card chart-card"><h2>EV demand vs charging stations</h2><p class="cap">Each dot is an RTA zone · dashed lines = zone averages</p><div id="quad-chart"></div></section>
+<section class="card chart-card"><h2>EVs per station, by zone</h2><p class="cap">Registrations 2025–26 ÷ mapped station sites</p><div id="ch-evps"></div></section>
+<section class="card chart-card"><h2>Extra connectors needed</h2><p class="cap" id="req-cap">3-year horizon · Low 15% · Base 25% · High 35% growth</p><div id="ch-req-real"></div>
+<div class="assume-strip">
+<label>r <input type="number" id="in-r" value="40" min="5" aria-label="Planning ratio r, EVs per connector"></label>
+<label>years <input type="number" id="in-t" value="3" min="1" max="10" aria-label="Years t"></label>
+<label>k <input type="number" id="in-k" value="6" min="1" aria-label="Connectors per new site k"></label>
+<label>assumed conn. <input type="number" id="in-a" value="0" min="0" max="10" aria-label="Assumed connectors for unknown sites"></label>
+</div></section>
+</div>
+<section class="card" id="gap-map-card"><h2>Zone map <span class="badge mode-real">REAL SOURCE DATA</span></h2>
+<p class="cap">Colour = EVs per mapped station (darker = higher audit priority). Not a gap verdict: confidence C is below 0.60.</p>
+<div id="gap-map" style="height:360px;border-radius:8px" role="region" aria-label="Map of the five Hyderabad zones with stations"></div>
+<p class="note" id="map-vintage"></p><button class="btn alt" id="btn-audit" type="button">Download audit-queue CSV (fill in, then re-upload on Data &amp; sources)</button></section>
+<p class="takeaway" id="real-takeaway"></p>
+
+<details class="detail-panel"><summary>Tables, data checks and what to fix first</summary>
+<p class="note" id="req-note">Zones are approximate (nearest anchor, no official RTA polygons). EVs are VAHAN registrations for 2025–26, not the full active fleet. Existing connectors are undercounted, so extra needed is an upper bound.</p>
+<div class="scroll"><table id="zone-table"></table></div>
+<h3 class="sub-hd">Requirement by zone</h3>
+<div class="scroll"><table id="req-table"></table></div>
+<p class="note" id="req-check"></p>
+<h3 class="sub-hd">Confidence by zone</h3>
+<p class="note">C = 0.35 coordinates + 0.25 metadata + 0.25 freshness + 0.15 boundary.</p>
+<div class="scroll"><table id="conf-table"></table></div>
+<h3 class="sub-hd">Where the data is missing</h3>
+<p class="note" id="cover-note">Share of real stations in each zone that report each field. Red bars are under 25%.</p>
+<div class="scroll"><table id="cover-table"></table></div>
+<h3 class="sub-hd">DBSCAN sensitivity</h3>
+<div class="scroll"><table id="dbscan-table"></table></div>
+<h3 class="sub-hd">Stations per 10,000 registered EVs</h3>
+<div class="bars" id="sens-bars"></div>
+<h3 class="sub-hd">Zone map and audit priorities</h3>
+<div id="top-zone-guide" class="zone-strip"></div>
+<div class="zone-toolbar"><div class="zone-select-wrap"><label for="zone-select">Filter / inspect zone</label>
+<select id="zone-select">
+<option value="ALL">All 5 RTA zones (TG9–TG13)</option>
+<option value="TG9">Central (TG9)</option><option value="TG10">North (TG10)</option><option value="TG11">East (TG11)</option><option value="TG12">South (TG12)</option><option value="TG13">West (TG13)</option>
+</select></div></div>
+<div class="rec-grid" id="real-rec-grid"></div>
+<h3 class="sub-hd">What to fix first</h3>
+<ul class="todo" id="todo"></ul>
+</details>
+</div>
+
+<!-- ================= SYNTHETIC SCENARIO DASHBOARD VIEW ================= -->
+<div id="synthetic-dashboard-view" hidden>
+<div id="synthetic-banner" class="scenario-banner compact"><span class="badge sim-strong">SIMULATION</span> Real station coordinates and VAHAN registrations; connector types, power and status are illustrative. Real confidence stays at C = <b id="sim-c-inline">0.21</b>.</div>
+<p class="takeaway" id="sim-takeaway"></p>
+<div class="rec-summary-strip" id="sim-rec-summary"></div>
+<div class="chart-grid">
+<section class="card chart-card"><h2>Illustrative gap score G by zone</h2><p class="cap">G = 0.5·Demand + 0.3·Access + 0.2·Underserved · simulation only</p><div id="ch-sim-gap"></div></section>
+<section class="card chart-card"><h2>Connector status</h2><p class="cap">Usable weight: operational 1.0 · unknown 0.5 · faulted 0</p><div id="sim-status-chart"></div></section>
+<section class="card chart-card"><h2>Target vs existing capacity</h2><p class="cap">Connectors needed under each EV-growth scenario</p><div id="sim-scenario-chart"></div>
+<div class="assume-strip">
+<label>r <input type="number" id="sim-r" value="40" min="5" aria-label="EVs per connector r"></label>
+<label>years <input type="number" id="sim-t" value="3" min="1" max="10" aria-label="Horizon t"></label>
+<label>k <input type="number" id="sim-k" value="6" min="1" aria-label="Connectors per site k"></label>
+</div></section>
+<section class="card chart-card"><h2>Connector mix</h2><p class="cap">Share of simulated connectors by type</p><div id="sim-mix-chart"></div></section>
+</div>
+
+
+<details class="detail-panel"><summary>Tables, recommendations and assumptions</summary>
+<div class="kpis kpis-sim" id="sim-kpis"></div>
+<h3 class="sub-hd">Planner recommendations</h3>
+<div class="rec-scenario-pick"><label for="rec-growth">Horizon</label>
+<select id="rec-growth"><option value="low">Low growth (15% / yr)</option><option value="base" selected>Base growth (25% / yr)</option><option value="high">High growth (35% / yr)</option></select></div>
+<div class="rec-grid" id="sim-rec-grid"></div>
+<h3 class="sub-hd">Illustrative gap score table</h3>
+<div class="scroll"><table id="sim-gap-score-table"></table></div>
+<h3 class="sub-hd">Zone coverage (EVs per charger)</h3>
+<div class="scroll"><table id="sim-coverage-table"></table></div>
+<h3 class="sub-hd">Scenario requirements</h3>
+<div class="scroll"><table id="sim-scenario-table"></table></div>
+<h3 class="sub-hd">Zone-by-zone capacity</h3>
+<div class="scroll"><table id="sim-zone-table"></table></div>
+<h3 class="sub-hd">Assumptions</h3>
+<div id="sim-assumptions"></div>
+<h3 class="sub-hd">Source-data confidence (kept separate)</h3>
+<p class="note" id="sim-real-conf-note"></p>
+<div id="sim-method-check" class="note"></div>
+</details>
+</div>
+
+</main></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script>window.L||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>')</script>
+<script src="js/data.js"></script>
+<script src="js/zones.js"></script>
+<script src="js/common.js"></script>
+<script>if (ACTIVE_CUSTOM) location.replace("region.html");</script>
+<script src="js/analysis.js"></script>
+<script src="js/gap.js"></script>
+</body></html>

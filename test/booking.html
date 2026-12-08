@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book a charging slot (Preview) · ShakthiNav</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/layout.css">
+</head><body data-page="book">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+<nav id="side" class="side" aria-label="Main menu"></nav>
+<main id="main" tabindex="-1">
+<h1>Book a charging slot <span class="pill warn">Future feature</span></h1>
+<p class="lede">Placeholder preview of our roadmap. Nothing is reserved. Slots, availability and queues are simulated. A live version needs operator data and a backend.</p>
+<div class="card narrow"><label for="bs">Station</label><select id="bs"></select>
+<div class="row2"><div><label for="bd">Day</label><select id="bd"></select></div>
+<div><label for="bv">Vehicle type</label><select id="bv"><option>Car</option><option>Two-wheeler</option><option>Three-wheeler</option></select></div></div>
+<label for="bb">Vehicle brand</label><select id="bb"></select>
+<p class="note" id="bnote"></p>
+<div id="qbox"></div>
+<h2 id="sh">Choose a one-hour slot</h2><div class="slots" id="slots" role="group" aria-labelledby="sh"></div>
+<button class="btn" id="confirm" disabled>Confirm booking</button>
+<p class="banner" id="done" hidden style="margin-top:14px"><b>Placeholder booking recorded.</b> Nothing is reserved. See <a href="bookings.html">My bookings</a>.</p></div>
+</main></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<script src="js/data.js"></script>
+<script src="js/zones.js"></script>
+<script src="js/common.js"></script>
+<script src="js/booking.js"></script>
+</body></html>

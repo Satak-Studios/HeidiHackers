@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>National dashboard · ShakthiNav</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="css/theme.css"><link rel="stylesheet" href="css/layout.css">
+</head><body data-page="national">
+<div class="app"><nav id="side" class="side"></nav><main id="main">
+<div class="page-head"><div><h1>Dashboard · Any region <span class="badge" id="mode"></span></h1>
+<p class="lede">Works for a city, a state or all of India: load stations (Data &amp; sources) and a zones CSV here. Gap score, fitted growth, sensitivity and rank stability are computed for whatever zones you load.</p></div></div>
+<div class="card"><b>1. Zones</b> <span class="note">CSV: zone, ev_prev, ev_curr, ev_stock (optional), lat, lon. Stations are matched by their <code>zone</code> column, else nearest centre.</span><br>
+<input type="file" id="zf" accept=".csv"> <button class="btn alt" id="b-hyd" type="button">Use Hyderabad VAHAN zones</button>
+<a class="btn alt" href="data/india_states_template.csv" download>All-India states template</a>
+<button class="btn alt" id="b-tpl" type="button">Template from my stations' zones</button>
+<p class="note" id="zmsg"></p>
+<b>2. Assumptions</b>
+<label>r <input type="number" id="a-r" value="40" min="5"></label><label>years <input type="number" id="a-t" value="3" min="1" max="10"></label>
+<label>k <input type="number" id="a-k" value="6" min="1"></label><label>assumed conn./station <input type="number" id="a-a" value="2" min="0" max="10"></label>
+<label>scenario <select id="a-s"><option>low</option><option selected>base</option><option>high</option></select></label></div>
+<div class="card" id="out"><p class="takeaway" id="take"></p><div id="map" style="height:380px;border-radius:8px"></div>
+<div class="scroll"><table id="tbl"></table></div><p class="note" id="stab"></p>
+<h3 class="sub-hd">Sensitivity: extra connectors if r changes</h3><div class="scroll"><table id="sens"></table></div>
+<button class="btn alt" id="b-exp" type="button">Download recommendations (CSV)</button></div>
+<div class="card"><b>Corridor check</b> <span class="note">Stretches where no usable charger is within reach.</span><br>
+<label>from lat,lon <input id="c-a" value="17.385,78.487" size="14"></label><label>to lat,lon <input id="c-b" value="16.506,80.648" size="14"></label>
+<label>reach km <input type="number" id="c-r" value="25" min="5"></label><button class="btn alt" id="b-cor" type="button">Check</button><p class="note" id="c-out"></p></div>
+</main></div>
+<script src="vendor/leaflet/leaflet.js"></script><script>window.L||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>')</script>
+<script src="js/data.js"></script><script src="js/zones.js"></script><script src="js/common.js"></script><script src="js/analysis.js"></script><script src="js/engine.js"></script>
+<script>
+(function(){
+var el=function(i){return document.getElementById(i)},num=function(i){return +el(i).value},fmt=function(n){return Number(n).toLocaleString("en-IN")};
+var KEY="shakthinav.zones."+(ACTIVE_CUSTOM?CustomDataset.getActiveId():"hyd"),Z=[],res,map,layer;
+try{Z=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+function hyd(){var m={};ZONE_ANCHORS.forEach(function(a){(m[a[0]]=m[a[0]]||[]).push(a)});
+ return ZONES.map(function(z){var a=m[z.id];return{id:z.id,prev:z.ev2025,curr:z.ev2026,stock:0,lat:a.reduce(function(s,x){return s+x[2]},0)/a.length,lon:a.reduce(function(s,x){return s+x[3]},0)/a.length}})}
+if(!Z.length&&!ACTIVE_CUSTOM)Z=hyd();
+function setZ(z,msg){Z=z;try{localStorage.setItem(KEY,JSON.stringify(Z))}catch(e){}el("zmsg").textContent=msg;run()}
+el("zf").onchange=function(){var f=this.files[0];if(f)f.text().then(function(t){var z=Engine.parseZones(t);setZ(z,z.length?z.length+" zones loaded from "+f.name:"No valid rows: need zone, lat, lon columns.")})};
+el("b-hyd").onclick=function(){setZ(hyd(),"Hyderabad: 5 RTA zones, VAHAN 2025 vs 2026 registrations")};
+el("b-tpl").onclick=function(){var g={};DATA.forEach(function(s){var k=s.zone||"all";(g[k]=g[k]||[]).push(s)});
+ var c="zone,ev_prev,ev_curr,ev_stock,lat,lon\n"+Object.keys(g).map(function(k){var a=g[k];return [JSON.stringify(k),"","","",(a.reduce(function(s,x){return s+x.lat},0)/a.length).toFixed(4),(a.reduce(function(s,x){return s+x.lon},0)/a.length).toFixed(4)].join(",")}).join("\n");
+ var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([c],{type:"text/csv"}));a.download="zones_template.csv";a.click()};
+function run(){
+ if(!Z.length){el("take").textContent="Load a zones CSV (or the Hyderabad preset) to begin.";return}
+ res=Engine.analyse(DATA,Z,{r:num("a-r"),t:num("a-t"),k:num("a-k"),assumed:num("a-a"),scen:el("a-s").value});var s=res.o.scen;
+ el("mode").textContent=(ACTIVE_CUSTOM?ACTIVE_CUSTOM.name:"Hyderabad bundled")+" · "+Z.length+" zones";
+ var ok=res.rows.filter(function(r){return r.ok}).length;
+ el("take").innerHTML="<b>"+Z.length+" zones, "+res.total+" stations ("+res.unassigned+" outside every zone).</b> "+ok+" zones have enough data (C ≥ 0.60); the rest show an indicative gap score only, flagged as insufficient data.";
+ var rows=res.rows.slice().sort(function(a,b){return b.G-a.G});
+ el("tbl").innerHTML="<tr><th>#</th><th>Zone</th><th>Stations</th><th>Usable conn.</th><th>EVs</th><th>Growth used</th><th>G</th><th>C</th><th>Tier</th><th>Extra conn.</th><th>New sites</th></tr>"+rows.map(function(r,i){
+  return "<tr><td>"+(i+1)+"</td><td>"+esc(r.id)+"</td><td>"+r.n+"</td><td>"+r.usable.toFixed(0)+"</td><td>"+(r.hasEv?fmt(r.E):"–")+"</td><td>"+(r.g[s]*100).toFixed(0)+"%"+(r.g.fitted?" (fitted)":" (default)")+"</td><td>"+r.G.toFixed(2)+"</td><td>"+r.C.toFixed(2)+"</td><td>"+r.tier+"</td><td>"+(r.hasEv?fmt(r.req[s].extra):"–")+"</td><td>"+(r.hasEv?fmt(r.req[s].sites):"–")+"</td></tr>"}).join("");
+ var st=res.stab;el("stab").textContent="Rank stability across 24 weight perturbations (±0.15): mean Spearman ρ = "+st.rho.toFixed(2)+"; top-"+st.top+" zones kept in "+Math.round(st.topKeep*100)+"% of runs. "+(Z.length<8?"Only "+Z.length+" zones, so percentile ranks are coarse: use finer zones (wards/districts) for firmer rankings.":"");
+ el("sens").innerHTML="<tr><th>Zone</th>"+res.sens.map(function(x){return "<th>r = "+x.r+"</th>"}).join("")+"</tr>"+res.rows.map(function(r,i){return "<tr><td>"+esc(r.id)+"</td>"+res.sens.map(function(x){return "<td>"+(r.hasEv?fmt(x.extra[i]):"–")+"</td>"}).join("")+"</tr>"}).join("");
+ draw()}
+function draw(){if(typeof L==="undefined")return;if(!map){map=L.map("map");L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap contributors"}).addTo(map);layer=L.layerGroup().addTo(map)}
+ layer.clearLayers();var pts=[];
+ DATA.forEach(function(s){L.circleMarker([s.lat,s.lon],{radius:2,color:"#1d3342",weight:1,fillOpacity:.6}).addTo(layer);pts.push([s.lat,s.lon])});
+ res.rows.forEach(function(r){var c=!r.ok?"#9aa5ad":r.G>=.66?"#c94a43":r.G>=.4?"#d98b1c":"#14794f";
+  L.circleMarker([r.lat,r.lon],{radius:8+14*r.G,color:c,fillColor:c,fillOpacity:.35,dashArray:r.ok?null:"4"}).bindTooltip(r.id+" · G "+r.G.toFixed(2)+" · C "+r.C.toFixed(2)+" · "+r.tier).addTo(layer);pts.push([r.lat,r.lon])});
+ map.invalidateSize();map.fitBounds(L.latLngBounds(pts).pad(.1),{animate:false})}
+["a-r","a-t","a-k","a-a","a-s"].forEach(function(i){el(i).addEventListener("input",run)});
+el("b-exp").onclick=function(){if(!res)return;var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([Engine.recsCsv(res)],{type:"text/csv"}));a.download="shakthinav_recommendations.csv";a.click()};
+el("b-cor").onclick=function(){var p=function(i){return el(i).value.split(",").map(Number)},c=Engine.corridor(DATA,p("c-a"),p("c-b"),num("c-r"));
+ el("c-out").textContent="Corridor "+Math.round(c.lengthKm)+" km: "+(c.gaps.length?c.gaps.length+" sample points (5 km spacing) have no usable charger within "+num("c-r")+" km, first near km "+c.gaps[0].km+", last near km "+c.gaps[c.gaps.length-1].km+".":"no gaps at this reach.");
+ if(map)c.gaps.forEach(function(g){L.circleMarker([g.lat,g.lon],{radius:4,color:"#c94a43"}).addTo(layer)})};
+buildNav();run();
+})();
+</script></body></html>
