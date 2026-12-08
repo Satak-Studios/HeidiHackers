@@ -13,8 +13,7 @@ const fmtDate = s => (s ? String(s).slice(0, 10) : "Not reported");
 const NAV = [
   { id: "stations", href: "index.html",    label: "Stations & map" },
   { id: "gap",      href: "gap.html",      label: "Dashboard · Gap view" },
-  { id: "national", href: "national.html", label: "Dashboard · Any region", tag: "New" },
-  { id: "book",     href: "booking.html",  label: "Book a slot", tag: "Future" },
+  { id: "book",     href: "booking.html",  label: "Book a slot", tag: "Preview" },
   { id: "mine",     href: "bookings.html", label: "My bookings", badge: true },
   { id: "reports",   href: "reports.html",  label: "Community reports" },
   { id: "data",     href: "data.html",     label: "Data & sources" },
