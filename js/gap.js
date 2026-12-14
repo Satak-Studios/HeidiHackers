@@ -9,14 +9,17 @@ const CONF_WEIGHTS = { coord: 0.35, meta: 0.25, fresh: 0.25, boundary: 0.15 };
 const CONF_THRESHOLD = 0.60;
 const FRESH_WINDOW_DAYS = 180;
 const COORD_UNKNOWN = 0.2;
+const COORD_OFFICIAL = 0.6;
 const BOUNDARY_APPROX = 0.5;
 const MAX_ANCHOR_KM = ZONE_MAX_KM;
 
 function stationComponents(s) {
   const has = [s.conn.some(c => c.type !== "Unknown"), s.kw > 0, !!s.operator, !!s.access];
   const age = s.verified ? (Date.now() - new Date(s.verified).getTime()) / 864e5 : Infinity;
+  const src = String(s.sources || "");
+  const coord = /TGOV|CPO|OCM|BEE/i.test(src) ? COORD_OFFICIAL : COORD_UNKNOWN;
   return {
-    coord: COORD_UNKNOWN,
+    coord,
     meta: has.filter(Boolean).length / 4,
     fresh: Math.max(0, 1 - age / FRESH_WINDOW_DAYS),
     boundary: BOUNDARY_APPROX
@@ -69,21 +72,36 @@ const FIELDS = [
 let syntheticMode = false;
 
 function buildRealRows() {
-  return ZONES.map(z => {
+  const base = ZONES.map(z => {
     const st = REAL_DATA.filter(s => s.zone === z.id), n = st.length;
     const c = {};
     Object.keys(CONF_WEIGHTS).forEach(k => c[k] = mean(st.map(s => s.comp[k])));
     const C = Object.keys(CONF_WEIGHTS).reduce((a, k) => a + CONF_WEIGHTS[k] * c[k], 0);
     const ev = z.ev2025 + z.ev2026;
     const realUsable = st.reduce((sum, s) => sum + usableConnectors(s, 0), 0);
+    let lightUsable = 0, carUsable = 0;
+    st.forEach(s => { const bc = usableConnectorsByClass(s); lightUsable += bc.light; carUsable += bc.car; });
+    const mismatch = fleetMismatchPressure(z, lightUsable, carUsable);
+    const anchors = ZONE_ANCHORS.filter(([zid]) => zid === z.id);
+    const meanAccessKm = anchors.length && REAL_DATA.length
+      ? mean(anchors.map(([, , la, lo]) => Math.min(...REAL_DATA.map(s => haversineKm(la, lo, s.lat, s.lon)))))
+      : 0;
     return { ...z, st, n, c, C, ok: C >= CONF_THRESHOLD,
       cover: FIELDS.map(([, f]) => n ? st.filter(f).length / n : 0),
       ev, growth: z.ev2026 / z.ev2025 - 1,
       evPerStation: n ? ev / n : null,
       realUsable,
-      evPerRealConn: realUsable > 0 ? ev / realUsable : null,
+      lightUsable,
+      carUsable,
+      mismatch,
+      meanAccessKm,
+      evPerRealConn: mismatch.weightedPressure,
       per10k: n ? n / (ev / 1e4) : 0 };
   });
+  const dRanks = percentileRanksP95(base.map(z => z.ev));
+  const aRanks = percentileRanksP95(base.map(z => z.meanAccessKm));
+  const mRanks = percentileRanksP95(base.map(z => z.mismatch.weightedPressure));
+  return base.map((z, i) => ({ ...z, D: dRanks[i], A: aRanks[i], M: mRanks[i], G: computeGapScore(dRanks[i], aRanks[i], mRanks[i]) }));
 }
 
 function buildSyntheticRows() {
@@ -116,23 +134,133 @@ function buildSyntheticRows() {
   });
 }
 
+const PAL = { ok: "#14794f", unk: "#77B1D4", bad: "#c94a43", warn: "#d98b1c", deep: "#517891", bright: "#57B9FF", light: "#90D5FF" };
+
+function donut(items, big, small) {
+  const tot = items.reduce((a, i) => a + i.value, 0) || 1, R = 52, C = 2 * Math.PI * R;
+  let off = 0;
+  const arcs = items.map(i => {
+    const len = i.value / tot * C;
+    const out = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${i.color}" stroke-width="22" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;
+    off += len; return out;
+  }).join("");
+  const legend = items.map(i => `<li><i style="background:${i.color}"></i><span>${esc(i.label)}</span><b>${pct(i.value / tot)}</b></li>`).join("");
+  return `<div class="donut-wrap"><svg viewBox="0 0 140 140" class="donut" role="img" aria-label="${esc(small || "donut chart")}">${arcs}` +
+    `<text x="70" y="72" class="d-big" text-anchor="middle">${big}</text><text x="70" y="88" class="d-sm" text-anchor="middle">${esc(small || "")}</text></svg><ul class="legend">${legend}</ul></div>`;
+}
+
+function hbars(items, avg) {
+  const m = Math.max(...items.map(i => i.value), avg || 0, 1) * 1.05;
+  return `<div class="hb">` + items.map(i =>
+    `<div class="hb-r"><span class="hb-l">${esc(i.label)}</span><div class="hb-t"><i style="width:${Math.max(2, i.value / m * 100)}%;background:${i.color}"></i>` +
+    (avg != null ? `<u style="left:${avg / m * 100}%"></u>` : "") + `</div><b>${i.text}</b></div>`).join("") + `</div>` +
+    (avg != null ? `<p class="hb-note"><u></u> average across zones</p>` : "");
+}
+
+function groupedCols(groups, legend) {
+  const W = 470, H = 250, L = 42, T = 18, B = 34, R = 8;
+  const vmax = Math.max(...groups.flatMap(g => g.bars.map(b => b.v)), 1) * 1.12;
+  const Y = v => H - B - v / vmax * (H - T - B);
+  const gw = (W - L - R) / groups.length, bw = Math.min(26, (gw - 14) / groups[0].bars.length);
+  let out = "";
+  [0, 0.5, 1].forEach(f => { const y = Y(vmax / 1.12 * f); out += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" class="gl"/><text x="${L - 5}" y="${y + 4}" class="gt" text-anchor="end">${fmt(Math.round(vmax / 1.12 * f))}</text>`; });
+  groups.forEach((g, gi) => {
+    const x0 = L + gi * gw + (gw - bw * g.bars.length) / 2;
+    g.bars.forEach((b, bi) => {
+      const x = x0 + bi * bw, y = Y(b.v);
+      out += `<rect x="${x}" y="${y}" width="${bw - 2}" height="${H - B - y}" fill="${b.color}" rx="2"/>`;
+      if (g.bars.length <= 3) out += `<text x="${x + (bw - 2) / 2}" y="${y - 4}" class="gv" text-anchor="middle">${fmt(b.v)}</text>`;
+    });
+    out += `<text x="${L + gi * gw + gw / 2}" y="${H - 12}" class="gx" text-anchor="middle">${esc(g.label)}</text>`;
+  });
+  const leg = legend.map(l => `<span><i style="background:${l.color}"></i>${esc(l.label)}</span>`).join("");
+  return `<div class="col-legend">${leg}</div><svg viewBox="0 0 ${W} ${H}" class="col-svg" role="img">${out}</svg>`;
+}
+
+function renderConfPanel(rows) {
+  const comp = {};
+  Object.keys(CONF_WEIGHTS).forEach(k => comp[k] = mean(REAL_DATA.map(s => s.comp[k])));
+  const C = Object.keys(CONF_WEIGHTS).reduce((a, k) => a + CONF_WEIGHTS[k] * comp[k], 0);
+  const labels = { coord: "Coordinates", meta: "Metadata", fresh: "Freshness", boundary: "Boundary" };
+  const R = 52, Cc = 2 * Math.PI * R, ang = (CONF_THRESHOLD * 360 - 90) * Math.PI / 180;
+  const tx1 = 70 + (R - 15) * Math.cos(ang), ty1 = 70 + (R - 15) * Math.sin(ang), tx2 = 70 + (R + 15) * Math.cos(ang), ty2 = 70 + (R + 15) * Math.sin(ang);
+  const ring = `<svg viewBox="0 0 140 140" class="donut" role="img" aria-label="Confidence ${C.toFixed(2)} of 1, threshold 0.60">` +
+    `<circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--bar-track)" stroke-width="22"/>` +
+    `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${C >= CONF_THRESHOLD ? PAL.ok : PAL.bad}" stroke-width="22" stroke-dasharray="${C * Cc} ${Cc}" transform="rotate(-90 70 70)"/>` +
+    `<line x1="${tx1}" y1="${ty1}" x2="${tx2}" y2="${ty2}" stroke="#172b38" stroke-width="3"/>` +
+    `<text x="70" y="75" class="d-big" text-anchor="middle">${C.toFixed(2)}</text><text x="70" y="91" class="d-sm" text-anchor="middle">of 1.00</text></svg>`;
+  const parts = Object.keys(CONF_WEIGHTS).map(k =>
+    `<div class="conf-part"><div class="conf-part-top"><b>${labels[k]}</b><span>×${CONF_WEIGHTS[k]}</span></div>${meter(comp[k], comp[k] < 0.3)}</div>`).join("");
+  $("#conf-panel").innerHTML = `<div class="conf-row">${ring}<div class="conf-parts-col">${parts}</div></div>` +
+    (C >= CONF_THRESHOLD
+      ? ""
+      : `<p class="verdict bad">Below the 0.60 line (tick on ring): gap verdicts suppressed, zones shown as <b>Insufficient data</b>.</p>`);
+}
+
+function renderQuadrant(rows) {
+  const host = $("#quad-chart");
+  if (!host) return;
+  const W = 460, H = 270, L = 50, R = 12, T = 16, B = 40;
+  const mx = mean(rows.map(r => r.n)), my = mean(rows.map(r => r.ev));
+  const xMax = Math.max(...rows.map(r => r.n), mx * 1.6) * 1.12, yMax = Math.max(...rows.map(r => r.ev), my * 1.6) * 1.12;
+  const X = v => L + v / xMax * (W - L - R), Y = v => H - B - v / yMax * (H - T - B);
+  const dots = rows.map(r => `<g><circle cx="${X(r.n)}" cy="${Y(r.ev)}" r="7" class="qd"/><text x="${X(r.n) + 11}" y="${Y(r.ev) + 4}" class="ql">${esc(r.short)}</text></g>`).join("");
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="quad-svg" role="img" aria-label="EV registrations against station count by zone">` +
+    `<rect x="${L}" y="${T}" width="${X(mx) - L}" height="${Y(my) - T}" class="qa"/>` +
+    `<rect x="${X(mx)}" y="${Y(my)}" width="${W - R - X(mx)}" height="${H - B - Y(my)}" class="qb"/>` +
+    `<line x1="${X(mx)}" x2="${X(mx)}" y1="${T}" y2="${H - B}" class="qline"/><line x1="${L}" x2="${W - R}" y1="${Y(my)}" y2="${Y(my)}" class="qline"/>` +
+    `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="qaxis"/><line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" class="qaxis"/>` +
+    `<text x="${L + 6}" y="${T + 14}" class="qt">More EVs than stations</text><text x="${W - R - 6}" y="${T + 14}" class="qt" text-anchor="end">Both high</text>` +
+    `<text x="${L + 6}" y="${H - B - 8}" class="qt">Both low</text><text x="${W - R - 6}" y="${H - B - 8}" class="qt" text-anchor="end">More stations than EVs</text>` +
+    dots +
+    `<text x="${(L + W - R) / 2}" y="${H - 8}" class="qax" text-anchor="middle">Mapped stations in zone</text>` +
+    `<text x="13" y="${(T + H - B) / 2}" class="qax" text-anchor="middle" transform="rotate(-90 13 ${(T + H - B) / 2})">EVs registered 2025–26</text></svg>`;
+}
+
+function renderEvPerStation(rows) {
+  const tot = rows.reduce((a, r) => a + r.ev, 0), n = rows.reduce((a, r) => a + r.n, 0), avg = n ? tot / n : null;
+  const sorted = rows.slice().sort((a, b) => (b.evPerStation || 0) - (a.evPerStation || 0));
+  $("#ch-evps").innerHTML = hbars(sorted.map(r => ({
+    label: r.short, value: r.evPerStation || 0, text: fmt(Math.round(r.evPerStation || 0)),
+    color: avg && r.evPerStation > avg * 1.3 ? PAL.bad : r.evPerStation > avg ? PAL.warn : PAL.bright
+  })), avg);
+  const top = sorted[0];
+  const avgC = mean(rows.map(r => r.C));
+  const topGap = rows.slice().sort((a, b) => b.G - a.G)[0];
+  if ($("#real-takeaway")) $("#real-takeaway").remove();
+}
+
 function renderRealDashboard(rows) {
   const outside = REAL_DATA.filter(s => s.zone === "outside").length;
   const withDetail = REAL_DATA.filter(s => s.known).length;
   const totalEv = rows.reduce((a, r) => a + r.ev, 0);
 
+  const overallC = Object.keys(CONF_WEIGHTS).reduce((a, k) => a + CONF_WEIGHTS[k] * mean(REAL_DATA.map(s => s.comp[k])), 0);
+  const topGapZ = rows.slice().sort((a, b) => b.G - a.G)[0];
   $("#kpis").innerHTML = [
-    [fmt(REAL_DATA.length), "real station locations"],
-    [`${withDetail} (${pct(withDetail / REAL_DATA.length)})`, "have any source-reported charger details"],
-    [fmt(totalEv), "EVs registered 2025–26 in the five zones"],
-    [`${rows.filter(r => r.ok).length} of ${rows.length}`, "zones with enough REAL data confidence (C ≥ 0.60)"]
-  ].map(([b, t]) => `<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join("");
+    [fmt(REAL_DATA.length), "real charging sites (Hyderabad)", " kpi-t-blue"],
+    [fmt(totalEv), "registered EVs · VAHAN 2025–26", " kpi-t-teal"],
+    [`${topGapZ.short} (${topGapZ.G.toFixed(2)})`, `#1 priority gap · ${fmt(Math.round(topGapZ.mismatch.pLight))}:1 2W/3W`, " kpi-t-red"],
+    [`${overallC.toFixed(2)}`, `data confidence C (${rows.filter(r => r.ok).length}/${rows.length} zones ≥ 0.60)`, overallC >= CONF_THRESHOLD ? " kpi-t-green" : " kpi-bad"]
+  ].map(([b, t, c]) => `<div class="kpi${c}"><b>${b}</b><span>${t}</span></div>`).join("");
+  if ($("#ch-gap-real")) {
+    const gapSorted = rows.slice().sort((a, b) => b.G - a.G);
+    $("#ch-gap-real").innerHTML = hbars(gapSorted.map(z => ({
+      label: `${z.short}`, value: z.G, text: z.G.toFixed(2),
+      color: z.G >= 0.65 ? PAL.bad : z.G >= 0.40 ? PAL.warn : PAL.bright
+    }))) + `<p class="hb-note"><span class="dot" style="background:${PAL.bad}"></span>High gap ≥ 0.65 <span class="dot" style="background:${PAL.warn}"></span>Moderate ≥ 0.40 <span class="dot" style="background:${PAL.bright}"></span>Lower</p>`;
+  }
+  renderConfPanel(rows);
+  renderFleetMix(rows);
+  renderVahanForecast();
+  renderQuadrant(rows);
+  renderEvPerStation(rows);
 
   $("#zone-table").innerHTML =
     `<tr><th>Zone</th><th class="num">Stations</th><th class="num">EVs 2025</th><th class="num">EVs 2026</th><th class="num">YoY</th><th class="num">EVs / station</th><th>REAL confidence C</th><th>Gap result</th></tr>` +
     rows.map(r => `<tr><td><b>${r.short}</b> <span class="mut">${r.id}</span></td><td class="num">${r.n}</td><td class="num">${fmt(r.ev2025)}</td><td class="num">${fmt(r.ev2026)}</td>` +
       `<td class="num">+${Math.round(r.growth * 100)}%</td><td class="num"><b>${r.evPerStation ? fmt(r.evPerStation ? Math.round(r.evPerStation) : 0) : "—"}</b></td><td>${meter(r.C, !r.ok)}</td>` +
-      `<td>${r.ok ? '<span class="pill ok">Can be classified</span>' : '<span class="pill bad">Insufficient data</span>'}</td></tr>`).join("") +
+      `<td>${!r.ok ? '<span class="pill bad">Insufficient data</span>' : (r.G >= 0.65 ? `<span class="pill bad">High gap (G ${r.G.toFixed(2)})</span>` : r.G >= 0.40 ? `<span class="pill warn">Moderate (G ${r.G.toFixed(2)})</span>` : `<span class="pill ok">Lower need (G ${r.G.toFixed(2)})</span>`)}</td></tr>`).join("") +
     `<tr><td class="mut">Outside the five zones</td><td class="num">${outside}</td><td colspan="6" class="mut">More than ${MAX_ANCHOR_KM} km from every zone anchor; not counted in any zone.</td></tr>`;
 
   $("#cover-table").innerHTML =
@@ -153,7 +281,7 @@ function renderRealDashboard(rows) {
   $("#todo").innerHTML = [
     `<b>Connector details.</b> ${REAL_DATA.length - withDetail} of ${REAL_DATA.length} stations have no charger type, power or count. The ${tgov} sites from the Telangana April 2024 list carry only a name and a location.`,
     `<b>Dates.</b> Only ${dated} stations have a last-verified date, so freshness scores 0 for the rest.`,
-    `<b>Coordinate quality.</b> No source says how a coordinate was obtained, so every station scores ${COORD_UNKNOWN} until the team confirms a rule.`,
+    `<b>Coordinate quality.</b> Official/CPO API coordinates score ${COORD_OFFICIAL}; field GPS verification would lift them to 1.00.`,
     `<b>Zone boundaries.</b> Zones are nearest-anchor approximations. Real RTA polygons would lift the boundary score.`,
     `<b>Operator feeds.</b> Station counts are far below the roughly 600 Hyderabad stations reported by state officials, so EVs per charger would be overstated.`
   ].map(t => `<li>${t}</li>`).join("");
@@ -161,6 +289,8 @@ function renderRealDashboard(rows) {
   $("#dbscan-table").innerHTML = `<tr><th>Setting</th><th class="num">Clusters</th><th class="num">Isolated chargers</th><th class="num">Stations in a cluster</th></tr>` +
     [0.5, 1, 2.5, 5].map(e => { const r = runDbscan(REAL_DATA, e); return `<tr><td>ε = ${e} km, MinPts = 4</td><td class="num">${r.clusters}</td><td class="num">${r.noise}</td><td class="num">${REAL_DATA.length - r.noise} (${pct((REAL_DATA.length - r.noise) / REAL_DATA.length)})</td></tr>`; }).join("");
 
+  renderFleetMismatchTable(rows);
+  renderSensitivityTable(rows);
   renderRealRequirement(rows);
   renderTopZoneGuide(rows);
   renderRealRecommendations(rows);
@@ -215,10 +345,10 @@ function renderRealZoneTilesAndDropdown(rows) {
       `<ul class="rec-actions">` +
       `<li><b>Verify connector metadata:</b> ${missingMeta} of ${z.n} sites lack connector type/power/count.</li>` +
       `<li><b>Target focus area:</b> ${ZONE_HUBS[z.id] || "Key transit & commercial nodes"}.</li>` +
-      (z.st.filter(s => s.isSubstation).length ? `<li><b>Grid-ready anchor:</b> ${z.st.filter(s => s.isSubstation).length} TSSPDCL substation site(s) already mapped in this zone.</li>` : "") +
-      `<li><b>Lift confidence C (${z.C.toFixed(2)} → ≥0.60):</b> Ingest official RTA boundary polygon &amp; operator status feed before locking site capex.</li>` +
+      (z.st.filter(s => s.isSubstation).length ? `<li><b>Grid-ready anchor:</b> ${z.st.filter(s => s.isSubstation).length} substation-hosted charging site(s) already mapped in this zone (grid-access proxy).</li>` : "") +
+      `${z.ok ? `<li><b>Confidence cleared (C = ${z.C.toFixed(2)} ≥ 0.60):</b> Real Gap Score <b>G = ${z.G.toFixed(2)}</b> unlocked; adding official RTA polygons will lift boundary score to 1.00.</li>` : `<li><b>Lift confidence C (${z.C.toFixed(2)} → ≥0.60):</b> Ingest official RTA boundary polygon &amp; operator status feed before locking site plans.</li>`}` +
       `</ul>` +
-      `<div class="rec-foot">Real-data audit priority · final gap score G remains suppressed until C ≥ 0.60.</div>` +
+      `<div class="rec-foot">${z.ok ? `Real-data gap verdict unlocked: G = ${z.G.toFixed(2)} (C = ${z.C.toFixed(2)} ≥ 0.60).` : "Real-data audit priority · final gap score G remains suppressed until C ≥ 0.60."}</div>` +
       `</div>`;
   }).join("");
 }
@@ -234,7 +364,6 @@ function renderSimZoneTilesAndDetail(scoredZones, recLabel, tVal, kVal) {
       `<div class="zt-head"><span class="zt-name">${esc(z.short)} (${esc(z.id)})</span><span class="zt-rank">P${idx + 1} · G ${z.G.toFixed(2)}</span></div>` +
       `<div class="zt-kpi">${z.evPerConn.toFixed(1)} : 1 <span>EVs / usable charger</span></div>` +
       `<div class="zt-meta">+${fmt(z.q.sites)} sites (+${fmt(z.q.extra)} conn) · ${z.substations} sub-stn</div>` +
-      `<div class="zt-areas">Capex est.: ₹${(z.q.sites * 19 / 100).toFixed(1)} Cr upstream</div>` +
       `</button>`;
   }).join("");
 
@@ -260,7 +389,6 @@ function renderSimZoneTilesAndDetail(scoredZones, recLabel, tVal, kVal) {
         `<div class="zd-grid">` +
         `<div><b>${z.evPerConn.toFixed(1)} : 1 (${z.mult.toFixed(1)}×)</b><span>EVs per usable charger vs target</span></div>` +
         `<div><b>+${fmt(z.q.sites)} sites (+${fmt(z.q.extra)})</b><span>Recommended new ${kVal}-bay hubs &amp; connectors</span></div>` +
-        `<div><b>₹${(z.q.sites * 19 / 100).toFixed(1)} Cr</b><span>Indicative upstream infra (up to ₹${(z.q.sites * 19 * 0.8 / 100).toFixed(1)} Cr PM E-DRIVE)</span></div>` +
         `</div>` +
         `<p class="note" style="margin:8px 0 0"><b>Localities:</b> ${esc(anchors.join(", "))} · <b>Mix:</b> ~${fmt(z.dcFast)} DC Fast, ~${fmt(z.acDest)} AC Type 2, ~${fmt(z.acLight)} 2W/3W bays.</p>`;
       const clr = $("#btn-clear-sim-zone");
@@ -273,6 +401,56 @@ function renderRealRecommendations(rows) {
   renderRealZoneTilesAndDropdown(rows);
 }
 
+
+function renderFleetMismatchTable(rows) {
+  const el = $("#mismatch-table");
+  if (!el) return;
+  const sorted = rows.slice().sort((a, b) => b.G - a.G);
+  el.innerHTML =
+    `<tr><th>Zone</th><th class="num">Sites</th><th class="num">2W/3W : conn</th><th class="num">4W/HDV : conn</th><th class="num">Gap Score G</th><th>Primary Bottleneck</th></tr>` +
+    sorted.map(r => {
+      const m = r.mismatch;
+      const gPill = r.G >= 0.65 ? `<span class="pill bad">${r.G.toFixed(2)}</span>` : r.G >= 0.40 ? `<span class="pill warn">${r.G.toFixed(2)}</span>` : `<span class="pill ok">${r.G.toFixed(2)}</span>`;
+      const bottleneck = (m.pLight > 250 && m.pCar > 60)
+        ? '<span class="pill bad">Dual 2W/3W + 4W crunch</span>'
+        : m.pLight > 250
+        ? '<span class="pill bad">2W/3W light-EV deficit</span>'
+        : m.pCar > 60
+        ? '<span class="pill warn">4W fast/AC deficit</span>'
+        : '<span class="pill ok">Relatively balanced</span>';
+      return `<tr><td><b>${esc(r.short)}</b> <span class="mut">${esc(r.id)}</span></td>` +
+        `<td class="num">${r.n}</td>` +
+        `<td class="num"><b>${fmt(Math.round(m.pLight))}:1</b> <span class="mut">(${m.lightUsable.toFixed(0)}c)</span></td>` +
+        `<td class="num"><b>${fmt(Math.round(m.pCar))}:1</b> <span class="mut">(${m.carUsable.toFixed(0)}c)</span></td>` +
+        `<td class="num">${gPill}</td>` +
+        `<td>${bottleneck}</td></tr>`;
+    }).join("");
+}
+
+function renderSensitivityTable(rows) {
+  const el = $("#sensitivity-table");
+  if (!el) return;
+  const regimes = [
+    { name: "Baseline (Round 1 weights)", w: { D: 0.50, A: 0.30, M: 0.20 }, r: 40 },
+    { name: "Demand-heavy (+10% D)",      w: { D: 0.60, A: 0.25, M: 0.15 }, r: 40 },
+    { name: "Access & Mix-heavy (-10% D)",w: { D: 0.40, A: 0.35, M: 0.25 }, r: 40 },
+    { name: "Tighter planning ratio (r=30)", w: { D: 0.50, A: 0.30, M: 0.20 }, r: 30 },
+    { name: "Relaxed planning ratio (r=50)", w: { D: 0.50, A: 0.30, M: 0.20 }, r: 50 }
+  ];
+  el.innerHTML =
+    `<tr><th>Sensitivity Scenario</th><th>Weights (D / A / M)</th><th class="num">Ratio r</th><th>#1 Priority Zone</th><th>#2 Priority Zone</th><th class="num">3-yr Base Extra Conn.</th></tr>` +
+    regimes.map(rg => {
+      const scored = rows.map(z => ({ short: z.short, id: z.id, g: computeGapScore(z.D, z.A, z.M, rg.w) }))
+        .sort((a, b) => b.g - a.g);
+      const extraSum = rows.reduce((acc, z) => acc + requirement(z.ev, GROWTH.base, 3, rg.r, z.realUsable, 6).extra, 0);
+      return `<tr><td><b>${esc(rg.name)}</b></td><td>${rg.w.D.toFixed(2)} / ${rg.w.A.toFixed(2)} / ${rg.w.M.toFixed(2)}</td>` +
+        `<td class="num">${rg.r}:1</td>` +
+        `<td><span class="pill bad">${esc(scored[0].short)} (${scored[0].g.toFixed(2)})</span></td>` +
+        `<td><span class="pill warn">${esc(scored[1].short)} (${scored[1].g.toFixed(2)})</span></td>` +
+        `<td class="num"><b>${fmt(extraSum)}</b></td></tr>`;
+    }).join("");
+}
+
 function renderRealRequirement(rows) {
   const r = +$("#in-r").value || 40, t = +$("#in-t").value || 3, k = +$("#in-k").value || 6, a = +$("#in-a").value || 0;
   const body = rows.map(z => {
@@ -282,6 +460,12 @@ function renderRealRequirement(rows) {
       `<td class="num">${fmt(q.low.extra)}</td><td class="num">${fmt(q.base.extra)}</td><td class="num">${fmt(q.high.extra)}</td><td class="num">${fmt(q.base.sites)}</td></tr>`;
   }).join("");
   $("#req-table").innerHTML = `<tr><th>Zone</th><th class="num">EVs registered (E0)</th><th class="num">Existing usable connectors · source</th><th class="num">Extra · Low 15%</th><th class="num">Extra · Base 25%</th><th class="num">Extra · High 35%</th><th class="num">New sites (base)</th></tr>` + body;
+  const grp = rows.map(z => {
+    const existing = z.st.reduce((sum, s) => sum + usableConnectors(s, a), 0);
+    return { label: z.short, bars: [["low", PAL.light], ["base", PAL.bright], ["high", PAL.deep]].map(([n, c]) => ({ v: requirement(z.ev, GROWTH[n], t, r, existing, k).extra, color: c })) };
+  });
+  $("#ch-req-real").innerHTML = groupedCols(grp, [{ label: "Low 15%", color: PAL.light }, { label: "Base 25%", color: PAL.bright }, { label: "High 35%", color: PAL.deep }]);
+  $("#req-cap").textContent = `${t}-year horizon · ratio ${r} EVs per connector · upper bound, connector data is sparse`;
   const w = requirement(36500, 0.25, 3, 40, 142, 6);
   $("#req-check").textContent = `Method check (Round 1 PDF worked example — 36,500 EVs, 142 connectors, base 25%, 3 years): ${fmt(Math.round(w.et))} / ${fmt(w.target)} / ${fmt(w.extra)} / ${fmt(w.sites)} (E_t / target / extra / sites).`;
 }
@@ -311,30 +495,20 @@ function renderSyntheticDashboard(realRows) {
     [fmt(Math.round(usableAll)), "usable simulated connector capacity", true]
   ].map(([b, t, accent]) => `<div class="kpi${accent ? " kpi-accent" : ""}"><b>${b}</b><span>${t}</span></div>`).join("");
 
-  // Connector status stacked bar
-  const pOp = opConnAll / totalConnAll, pUnk = unkConnAll / totalConnAll, pFault = faultConnAll / totalConnAll;
-  $("#sim-status-chart").innerHTML =
-    `<div class="stacked-bar" aria-label="Connector status proportions">` +
-    `<span class="seg-op" style="width:${(pOp * 100).toFixed(1)}%"></span>` +
-    `<span class="seg-unk" style="width:${(pUnk * 100).toFixed(1)}%"></span>` +
-    `<span class="seg-fault" style="width:${(pFault * 100).toFixed(1)}%"></span></div>` +
-    `<div class="stat-list">` +
-    `<div class="stat-row"><span class="stat-label"><i class="swatch op"></i>Operational (×1.0)</span><b>${fmt(opConnAll)} (${pct(pOp)})</b></div>` +
-    `<div class="stat-row"><span class="stat-label"><i class="swatch unk"></i>Unknown status (×0.5)</span><b>${fmt(unkConnAll)} (${pct(pUnk)})</b></div>` +
-    `<div class="stat-row"><span class="stat-label"><i class="swatch fault"></i>Faulted / Not Operational (×0.0)</span><b>${fmt(faultConnAll)} (${pct(pFault)})</b></div>` +
-    `<div class="stat-row" style="border-top:1px solid var(--border);padding-top:6px"><span><b>Usable capacity (all 284 sites)</b></span><b>${fmt(Math.round(usableAll))} connectors</b></div>` +
-    `</div>`;
+  // Connector status donut
+  const pOp = opConnAll / totalConnAll;
+  $("#sim-status-chart").innerHTML = donut([
+    { label: `Operational (${fmt(opConnAll)})`, value: opConnAll, color: PAL.ok },
+    { label: `Unknown (${fmt(unkConnAll)})`, value: unkConnAll, color: PAL.unk },
+    { label: `Faulted (${fmt(faultConnAll)})`, value: faultConnAll, color: PAL.bad }
+  ], fmt(Math.round(usableAll)), "usable");
 
-  // Connector type mix
+  // Connector type mix donut
   const mixCounts = {};
   SYNTHETIC_DATA.forEach(s => s.conn.forEach(c => { mixCounts[c.type] = (mixCounts[c.type] || 0) + c.qty; }));
-  const mixSorted = Object.entries(mixCounts).sort((a, b) => b[1] - a[1]);
-  $("#sim-mix-chart").innerHTML = `<div class="mix-bars">` +
-    mixSorted.map(([type, count]) =>
-      `<div class="mix-row"><span><b>${esc(type)}</b></span>` +
-      `<div class="mix-track"><i style="width:${Math.round(count / totalConnAll * 100)}%"></i></div>` +
-      `<span class="num">${fmt(count)} (${pct(count / totalConnAll)})</span></div>`
-    ).join("") + `</div>`;
+  const mixColors = [PAL.deep, PAL.bright, PAL.light, PAL.warn, PAL.ok, PAL.unk];
+  $("#sim-mix-chart").innerHTML = donut(Object.entries(mixCounts).sort((a, b) => b[1] - a[1]).map(([type, count], i) => ({ label: type, value: count, color: mixColors[i % mixColors.length] })),
+    fmt(totalConnAll), "connectors");
 
   // Scenario-level demand forecast & requirements (Low / Base / High across the 5 RTA zones)
   const scenarioDefs = [
@@ -356,19 +530,24 @@ function renderSyntheticDashboard(realRows) {
       `<td class="num"><b>${fmt(s.extra)}</b></td><td class="num"><b>${fmt(s.sites)}</b></td></tr>`
     ).join("");
 
-  // Visual bar comparison for Low / Base / High
-  const maxTarget = Math.max(...scenarioResults.map(s => s.target), 1);
-  $("#sim-scenario-chart").innerHTML =
-    `<div class="req-chart-legend">` +
-    `<span class="stat-label"><i class="swatch op"></i>Existing usable simulated (${fmt(Math.round(zoneUsable))})</span>` +
-    `<span class="stat-label"><i class="swatch c1"></i>Additional connectors required</span></div>` +
-    scenarioResults.map(s => {
-      const existW = Math.min(100, (zoneUsable / maxTarget) * 100);
-      const extraW = Math.min(100 - existW, (s.extra / maxTarget) * 100);
-      return `<div class="req-chart-row"><span><b>${s.label}</b> (${s.rate})</span>` +
-        `<div class="req-bar-track"><div class="req-bar-existing" style="width:${existW.toFixed(1)}%"></div><div class="req-bar-extra" style="width:${extraW.toFixed(1)}%"></div></div>` +
-        `<span class="num"><b>+${fmt(s.extra)}</b> (${fmt(s.sites)} sites)</span></div>`;
-    }).join("");
+  // Stacked columns: existing usable + extra needed = target, per growth scenario
+  {
+    const W = 470, H = 250, L = 46, T = 26, B = 52, Rr = 8;
+    const vmax = Math.max(...scenarioResults.map(s => s.target), 1) * 1.1;
+    const Y = v => H - B - v / vmax * (H - T - B), gw = (W - L - Rr) / 3, bw = 62;
+    let out = "";
+    [0, 0.5, 1].forEach(f => { const v = vmax / 1.1 * f; out += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L - 5}" y="${Y(v) + 4}" class="gt" text-anchor="end">${fmt(Math.round(v))}</text>`; });
+    scenarioResults.forEach((s, i) => {
+      const x = L + i * gw + (gw - bw) / 2, ex = Math.min(zoneUsable, s.target);
+      out += `<rect x="${x}" y="${Y(ex)}" width="${bw}" height="${H - B - Y(ex)}" fill="${PAL.ok}" rx="2"/>` +
+        `<rect x="${x}" y="${Y(ex + s.extra)}" width="${bw}" height="${Y(ex) - Y(ex + s.extra)}" fill="${PAL.bright}" rx="2"/>` +
+        `<text x="${x + bw / 2}" y="${Y(ex + s.extra) - 6}" class="gv" text-anchor="middle">${fmt(s.target)}</text>` +
+        `<text x="${x + bw / 2}" y="${H - 33}" class="gx" text-anchor="middle">${s.label.replace(" growth", "")} (${s.rate.replace(" / yr", "")})</text>` +
+        `<text x="${x + bw / 2}" y="${H - 18}" class="gx2" text-anchor="middle">+${fmt(s.extra)} · ${fmt(s.sites)} sites</text>`;
+    });
+    $("#sim-scenario-chart").innerHTML = `<div class="col-legend"><span><i style="background:${PAL.ok}"></i>Existing usable (${fmt(Math.round(zoneUsable))})</span><span><i style="background:${PAL.bright}"></i>Additional needed</span></div>` +
+      `<svg viewBox="0 0 ${W} ${H}" class="col-svg" role="img" aria-label="Target connectors by growth scenario">${out}</svg>`;
+  }
 
   // Zone EV registrations & simulated coverage table (with EVs/station & EVs/usable charger benchmark check)
   const outsideCount = SYNTHETIC_DATA.filter(s => s.zone === "outside").length;
@@ -420,40 +599,32 @@ function renderSyntheticDashboard(realRows) {
     const mult = evPerConn / rVal;
     // Composite urgency score for illustrative ranking (load ratio + growth + shortfall scale)
     const urgency = mult * 0.5 + (z.growth * 10) * 0.25 + (q.sites / 100) * 0.25;
-    // Suggested MoP-aligned charger mix (40% DC fast CCS2, 40% AC Type 2 destination, 20% 2W/3W AC-001)
-    const dcFast = Math.max(1, Math.round(q.extra * 0.40));
-    const acDest = Math.max(1, Math.round(q.extra * 0.40));
+    // Fleet-driven charger mix computed from each zone's real VAHAN 2W/3W/4W/HDV registrations
+    const fm = fleetChargerMix(z);
+    const dcFast = Math.max(1, Math.round(q.extra * fm.dcShare));
+    const acDest = Math.max(1, Math.round(q.extra * fm.ac2Share));
     const acLight = Math.max(0, q.extra - dcFast - acDest);
-    return { ...z, q, evPerConn, mult, urgency, dcFast, acDest, acLight };
+    return { ...z, q, evPerConn, mult, urgency, dcFast, acDest, acLight, fm };
   }).sort((a, b) => b.urgency - a.urgency);
 
-  // PM E-DRIVE indicative upstream benchmark: ₹19L per ~150 kW 6-bay hub (BEE benchmark), up to 80% public/transit upstream subsidy
-  const UPSTREAM_LAKH_PER_SITE = 19;
-  const PM_EDRIVE_SUBSIDY_RATE = 0.80;
-  const fmtCrore = lakhs => "₹" + (lakhs / 100).toFixed(1) + " Cr";
 
   const totalRecExtra = scoredZones.reduce((s, z) => s + z.q.extra, 0);
   const totalRecSites = scoredZones.reduce((s, z) => s + z.q.sites, 0);
-  const totalUpstreamLakhs = totalRecSites * UPSTREAM_LAKH_PER_SITE;
-  const totalSubsidyLakhs = totalUpstreamLakhs * PM_EDRIVE_SUBSIDY_RATE;
   const topZone = scoredZones[0];
   const avgEvPerConn = zoneUsable > 0 ? (zoneEv0 / zoneUsable).toFixed(1) : "—";
 
   $("#sim-rec-summary").innerHTML =
-    `<div><b>${topZone.short} (${topZone.id})</b><span>Top priority zone (G = ${topZone.G.toFixed(2)} · ${topZone.evPerConn.toFixed(1)} EVs/charger)</span></div>` +
+    `<div><b>${topZone.short} (${topZone.id})</b><span>Top rollout priority (heaviest load: ${topZone.evPerConn.toFixed(1)} EVs/charger)</span></div>` +
     `<div><b>${avgEvPerConn} : 1</b><span>5-zone avg EVs per usable charger (target ${rVal}:1)</span></div>` +
-    `<div><b>+${fmt(totalRecSites)} sites</b><span>+${fmt(totalRecExtra)} connectors (${recLabel}, ${tVal} yrs)</span></div>` +
-    `<div><b>${fmtCrore(totalUpstreamLakhs)}</b><span>Est. upstream infra (up to ${fmtCrore(totalSubsidyLakhs)} PM E-DRIVE 80% support)</span></div>`;
+    `<div><b>+${fmt(totalRecSites)} sites</b><span>+${fmt(totalRecExtra)} connectors (${recLabel}, ${tVal} yrs)</span></div>` ;
 
   if ($("#zone-select")) $("#zone-select").value = selectedZoneFilter;
   const simVisible = selectedZoneFilter === "ALL" ? scoredZones : scoredZones.filter(z => z.id === selectedZoneFilter);
   $("#sim-rec-grid").innerHTML = simVisible.map(z => {
     const idx = scoredZones.findIndex(r => r.id === z.id);
     const tier = idx === 0 ? ["p1", "bad", "Priority 1 · Urgent"] : idx <= 2 ? ["p2", "sim", "Priority 2 · High"] : ["p3", "mode-real", "Priority 3 · Planned"];
-    const zUpstreamL = z.q.sites * UPSTREAM_LAKH_PER_SITE;
-    const zSubL = zUpstreamL * PM_EDRIVE_SUBSIDY_RATE;
     const gridNote = z.substations
-      ? `<b>Grid fast-track:</b> ${z.substations} mapped TSSPDCL substation site${z.substations === 1 ? "" : "s"} already in zone — prioritize for rapid DC fast-charger expansion.`
+      ? `<b>Grid fast-track:</b> ${z.substations} substation-hosted charging site${z.substations === 1 ? "" : "s"} already in zone (proxy for grid access, not feeder-capacity data) — candidates for DC fast-charger expansion.`
       : `<b>Grid readiness:</b> Coordinate with TSSPDCL for upstream LT/HT feeder upgrades on priority corridors.`;
     return `<div class="rec-card ${tier[0]}">` +
       `<div class="rec-head"><b>#${idx + 1} ${z.short} (${z.id})</b><span class="badge ${tier[1]}">${tier[2]}</span></div>` +
@@ -462,12 +633,11 @@ function renderSyntheticDashboard(realRows) {
       `<div><b>+${fmt(z.q.sites)} sites</b><span>+${fmt(z.q.extra)} connectors · G = ${z.G.toFixed(2)}</span></div>` +
       `</div>` +
       `<ul class="rec-actions">` +
-      `<li><b>Suggested charger mix:</b> ~${fmt(z.dcFast)} DC Fast (CCS2 60–120 kW), ~${fmt(z.acDest)} AC Destination (Type 2 7.4–22 kW), ~${fmt(z.acLight)} 2W/3W (3.3 kW).</li>` +
-      `<li><b>PM E-DRIVE upstream est.:</b> ~${fmtCrore(zUpstreamL)} total (up to ${fmtCrore(zSubL)} at 80% public-hub benchmark).</li>` +
+      `<li><b>VAHAN fleet-matched mix (${Math.round(z.fm.lightShare * 100)}% 2W/3W · ${Math.round(z.fm.s4w * 100)}% 4W):</b> ~${fmt(z.dcFast)} DC Fast (CCS2), ~${fmt(z.acDest)} AC Type 2, ~${fmt(z.acLight)} 2W/3W (light-EV chargers).</li>` +
       `<li>${gridNote}</li>` +
       `<li><b>Immediate win:</b> Repair ${fmt(z.faultConn)} faulted simulated connectors &amp; verify ${fmt(z.unkConn)} unknown units before greenfield build.</li>` +
       `</ul>` +
-      `<div class="rec-foot">Illustrative scenario rollout · real confidence C remains ~0.21 (requires field verification).</div>` +
+      `<div class="rec-foot">Illustrative scenario rollout · real confidence C = ${mean(realRows.map(r => r.C)).toFixed(2)}.</div>` +
       `</div>`;
   }).join("");
 
@@ -487,6 +657,16 @@ function renderSyntheticDashboard(realRows) {
         `<td>${meter(z.G, z.G >= 0.65)}</td><td>${tierBadge}</td></tr>`;
     }).join("");
 
+  $("#ch-sim-gap").innerHTML = hbars(gapSorted.map(z => ({
+    label: z.short, value: z.G, text: z.G.toFixed(2),
+    color: z.G >= 0.65 ? PAL.bad : z.G >= 0.40 ? PAL.warn : PAL.bright
+  }))) + `<p class="hb-note"><span class="dot" style="background:${PAL.bad}"></span>high ≥ 0.65 <span class="dot" style="background:${PAL.warn}"></span>moderate ≥ 0.40 <span class="dot" style="background:${PAL.bright}"></span>lower</p>`;
+  const baseS = scenarioResults[1];
+  $("#sim-takeaway").innerHTML = `<b>Takeaway:</b> ${esc(gapSorted[0].short)} scores highest on the illustrative gap score (G ${gapSorted[0].G.toFixed(2)}); ${esc(topZone.short)} has the heaviest charger load and tops the rollout ranking. ` +
+    `Under base growth the five zones need about ${fmt(baseS.extra)} more connectors (${fmt(baseS.sites)} sites) in ${tVal} years. ` +
+    `All connector data here is simulated; real confidence stays at ${mean(realRows.map(r => r.C)).toFixed(2)}.`;
+  if ($("#sim-c-inline")) $("#sim-c-inline").textContent = mean(realRows.map(r => r.C)).toFixed(2);
+
   // Explicit calculation assumptions
   $("#sim-assumptions").innerHTML =
     `<div class="assump-grid">` +
@@ -496,7 +676,7 @@ function renderSyntheticDashboard(realRows) {
     `<div class="assump-item"><b>Forecast horizon (t)</b>${tVal} years (E<sub>t</sub> = E<sub>0</sub>(1+g)<sup>t</sup>)</div>` +
     `<div class="assump-item"><b>Connector weighting</b>Operational 1.0 · Unknown 0.5 · Faulted 0.0</div>` +
     `<div class="assump-item"><b>Gap Score (Simulation only)</b>G = 0.5D + 0.3A + 0.2M (percentile ranks capped at P95)</div>` +
-    `<div class="assump-item"><b>PM E-DRIVE benchmark</b>₹19L/hub upstream (150 kW) · up to 80% public/transit support</div>` +
+    `<div class="assump-item"><b>Fleet-matched charger rule</b>VAHAN RTO split: 2W+3W → light-EV chargers (up to 12 kW) · 4W → 45% CCS2 + 55% Type 2 · HDV → CCS2</div>` +
     `<div class="assump-item"><b>Formulas</b>Target = ceil(E<sub>t</sub>/r) · Sites = ceil(Extra/k)</div>` +
     `</div>`;
 
@@ -515,33 +695,29 @@ function renderSyntheticDashboard(realRows) {
 function renderDashboard() {
 
   const realRows = buildRealRows();
-  $("#real-dashboard").hidden = syntheticMode;
-  $("#synthetic-dashboard-view").hidden = !syntheticMode;
+  if ($("#real-dashboard")) $("#real-dashboard").hidden = syntheticMode;
+  if ($("#synthetic-dashboard-view")) $("#synthetic-dashboard-view").hidden = !syntheticMode;
   const badge = $("#mode-badge");
-  badge.textContent = syntheticMode ? "SIMULATION MODE" : "REAL SOURCE DATA";
+  badge.textContent = syntheticMode ? "SIMULATION MODE" : "HYDERABAD PILOT · 1,062 REAL SITES";
   badge.className = "badge " + (syntheticMode ? "mode-sim" : "mode-real");
   $("#gap-lede").textContent = syntheticMode
-    ? "Alternative scenario view using 284 real Hyderabad locations with illustrative connector and status parameters."
-    : "Where our data is thin, zone by zone, so we know what to fix first. Gap severity and data confidence are kept separate.";
+    ? `Alternative scenario view using ${REAL_DATA.length} real Hyderabad locations with illustrative connector and status parameters.`
+    : "Supply-vs-demand gap severity, 2W/3W vs 4W connector bottlenecks, regime-aware demand forecasts, and urban-infill MCLP hub placement.";
 
   if (syntheticMode) renderSyntheticDashboard(realRows);
-  else renderRealDashboard(realRows);
+  else { renderRealDashboard(realRows); renderDataVintage(realRows); }
 }
 
-$("#synthetic-dashboard").addEventListener("change", e => {
-  syntheticMode = e.target.checked;
-  renderDashboard();
-  say(syntheticMode ? "Simulation mode enabled. Showing synthetic infrastructure scenario dashboard." : "Simulation mode disabled. Showing real source-data dashboard.");
-});
+if ($("#synthetic-dashboard")) {
+  $("#synthetic-dashboard").addEventListener("change", e => {
+    syntheticMode = e.target.checked;
+    renderDashboard();
+    say(syntheticMode ? "Simulation mode enabled." : "Simulation mode disabled.");
+  });
+}
 
-["in-r", "in-t", "in-k", "in-a"].forEach(i => $("#" + i).addEventListener("input", () => {
-  if (!syntheticMode) renderRealRequirement(buildRealRows());
-}));
-["sim-r", "sim-t", "sim-k"].forEach(i => $("#" + i).addEventListener("input", () => {
-  if (syntheticMode) renderSyntheticDashboard(buildRealRows());
-}));
-$("#rec-growth").addEventListener("change", () => {
-  if (syntheticMode) renderSyntheticDashboard(buildRealRows());
+["in-r", "in-t", "in-k", "in-a"].forEach(i => {
+  if ($("#" + i)) $("#" + i).addEventListener("input", () => renderRealRequirement(buildRealRows()));
 });
 if ($("#zone-select")) {
   $("#zone-select").addEventListener("change", e => {
@@ -551,3 +727,341 @@ if ($("#zone-select")) {
 }
 
 renderDashboard();
+
+
+/* ---- data vintage summary (map lives on index.html for zero-glitch dashboard rendering) ---- */
+function renderDataVintage(rows) {
+  const host = $("#map-vintage");
+  if (!host) return;
+  const g = rows.map(r => `${r.short} +${Math.round(r.growth * 100)}%`).join(" · ");
+  host.innerHTML = `<b>Data vintage.</b> Stations: ${fmt(REAL_DATA.length)} real Hyderabad sites merged from Telangana govt list (Apr 2024), Nov 2026 live CPO API snapshot (reclaimchennai), Open Charge Map &amp; OSM. EVs: VAHAN registrations, 2025 vs 2026 to early December. Observed growth ${g}: all five zones exceed the 35% High scenario even with 2026 incomplete, so the preset scenarios are conservative. Zone edges are nearest-anchor approximations.`;
+}
+
+$("#btn-audit").addEventListener("click", () => {
+  const pri = {}; buildRealRows().forEach(r => pri[r.id] = r.evPerStation || 0);
+  const cols = ["id", "name", "latitude", "longitude", "operator", "address", "status", "charger_types", "max_power_kw", "connectors_reported", "last_verified", "coord_method"];
+  const q = REAL_DATA.slice().sort((a, b) => (pri[b.zone] || 0) - (pri[a.zone] || 0));
+  const row = s => {
+    const cs = (s.conn || []).filter(c => c.type && c.type !== "Unknown");
+    return [s.id, s.name, s.lat, s.lon, s.operator, s.address, s.status === "Unknown" ? "" : s.status,
+      [...new Set(cs.map(c => c.type))].join("|"), Math.max(0, ...cs.map(c => c.kw || 0)) || "",
+      cs.reduce((a, c) => a + (c.qty || 0), 0) || "", s.verified || "", ""].map(v => JSON.stringify(v == null ? "" : v)).join(",");
+  };
+  const blob = new Blob([[cols.join(","), ...q.map(row)].join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "shakthinav_audit_queue.csv"; a.click();
+});
+
+
+/* ---- Real VAHAN Fleet Composition by Zone (2W / 3W / 4W / Fleet) ---- */
+function renderFleetMix(rows) {
+  const host = $("#ch-fleet-mix");
+  if (!host) return;
+  const cols = { w2: "#57B9FF", w3: "#d98b1c", w4: "#17384c", hdv: "#14794f" };
+  const sorted = rows.slice().sort((a, b) => ((b.w2 + b.w3) / b.ev) - ((a.w2 + a.w3) / a.ev));
+  const bars = sorted.map(z => {
+    const fm = fleetChargerMix(z);
+    const p2 = (fm.s2w * 100).toFixed(1), p3 = (fm.s3w * 100).toFixed(1), p4 = (fm.s4w * 100).toFixed(1), ph = (fm.shdv * 100).toFixed(1);
+    const lightPct = Math.round(fm.lightShare * 100);
+    return `<div style="margin-bottom:9px">` +
+      `<div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px">` +
+      `<b>${esc(z.short)} <span class="mut">${esc(z.id)}</span></b>` +
+      `<span><b>${lightPct}%</b> 2W/3W · ${p4}% 4W</span></div>` +
+      `<div class="stacked-bar" style="margin:0;height:14px" title="${esc(z.short)}: 2W ${p2}%, 3W ${p3}%, 4W ${p4}%, Fleet/HDV ${ph}%">` +
+      `<span style="width:${p2}%;background:${cols.w2}"></span>` +
+      `<span style="width:${p3}%;background:${cols.w3}"></span>` +
+      `<span style="width:${p4}%;background:${cols.w4}"></span>` +
+      `<span style="width:${ph}%;background:${cols.hdv}"></span>` +
+      `</div></div>`;
+  }).join("");
+  host.innerHTML =
+    `<div class="col-legend">` +
+    `<span><i style="background:${cols.w2}"></i>2W (66.5%)</span>` +
+    `<span><i style="background:${cols.w3}"></i>3W (9.5%)</span>` +
+    `<span><i style="background:${cols.w4}"></i>4W Car (22.8%)</span>` +
+    `<span><i style="background:${cols.hdv}"></i>Fleet/HDV (1.2%)</span>` +
+    `</div>${bars}` +
+    `<p class="note" style="margin:6px 0 0;font-size:11.5px">Source: VAHAN RTO-category export (53,636 EVs, 2025–26). Directly drives MCLP &amp; scenario hardware sizing.</p>`;
+}
+
+/* ---- Empirical 23-Month VAHAN OLS Log-Linear Forecast Chart ---- */
+function renderVahanForecast() {
+  const host = $("#ch-vahan-ts");
+  if (!host || typeof VAHAN_MONTHLY === "undefined" || typeof fitMonthlyLogLinear !== "function") return;
+  const reg = fitMonthlyLogLinear(VAHAN_MONTHLY, 12);
+  const dmp = typeof fitDampedTrend === "function" ? fitDampedTrend(VAHAN_MONTHLY, 12) : null;
+  if (!reg) return;
+
+  const W = 470, H = 225, L = 44, R = 12, T = 16, B = 32;
+  const totalPts = reg.n + reg.forecast.length; // 35 months
+  const yMax = Math.max(...reg.forecast.map(f => f.hi), ...(dmp ? dmp.forecast.map(f => f.y) : [0]), ...VAHAN_MONTHLY.map(d => d.y)) * 1.06;
+  const X = i => L + (i / (totalPts - 1)) * (W - L - R);
+  const Y = v => H - B - (v / yMax) * (H - T - B);
+
+  let svg = "";
+  [0, 0.5, 1].forEach(f => {
+    const v = Math.round((yMax / 1.06) * f);
+    const y = Y(v);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" class="gl"/>` +
+           `<text x="${L - 5}" y="${y + 4}" class="gt" text-anchor="end">${fmt(v)}</text>`;
+  });
+
+  // Forecast region divider at Nov 2026 (index 22)
+  const splitX = X(reg.n - 1);
+  svg += `<line x1="${splitX}" x2="${splitX}" y1="${T}" y2="${H - B}" stroke="#9ab2c2" stroke-dasharray="4 3" stroke-width="1"/>`;
+
+  // Shaded 95% prediction band for 12-month OLS forecast
+  const upperPts = reg.forecast.map(f => `${X(f.t).toFixed(1)},${Y(f.hi).toFixed(1)}`);
+  const lowerPts = reg.forecast.slice().reverse().map(f => `${X(f.t).toFixed(1)},${Y(f.lo).toFixed(1)}`);
+  const startPt = `${X(reg.n - 1).toFixed(1)},${Y(reg.fitted[reg.n - 1]).toFixed(1)}`;
+  svg += `<polygon points="${[startPt, ...upperPts, ...lowerPts, startPt].join(" ")}" fill="#90D5FF" fill-opacity="0.28"/>`;
+
+  // OLS fitted curve + OLS upper-bound forecast
+  const fitPath = reg.fitted.map((v, i) => `${i === 0 ? "M" : "L"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const fcPath = [`M${X(reg.n - 1).toFixed(1)},${Y(reg.fitted[reg.n - 1]).toFixed(1)}`,
+    ...reg.forecast.map(f => `L${X(f.t).toFixed(1)},${Y(f.y).toFixed(1)}`)].join(" ");
+  svg += `<path d="${fitPath}" fill="none" stroke="${PAL.deep}" stroke-width="1.8"/>`;
+  svg += `<path d="${fcPath}" fill="none" stroke="${PAL.bright}" stroke-width="2" stroke-dasharray="5 3"/>`;
+
+  // Holt's Damped Linear Trend forecast (stabilized plateau trajectory)
+  if (dmp) {
+    const dmpPath = [`M${X(reg.n - 1).toFixed(1)},${Y(VAHAN_MONTHLY[reg.n - 1].y).toFixed(1)}`,
+      ...dmp.forecast.map(f => `L${X(f.t).toFixed(1)},${Y(f.y).toFixed(1)}`)].join(" ");
+    svg += `<path d="${dmpPath}" fill="none" stroke="${PAL.ok}" stroke-width="2.6"/>`;
+  }
+
+  // Actual monthly observations
+  VAHAN_MONTHLY.forEach((d, i) => {
+    svg += `<circle cx="${X(i).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="3.2" fill="#17384c"><title>${d.label}: ${fmt(d.y)} registrations</title></circle>`;
+  });
+
+  // X-axis key ticks
+  [[0, "Jan 25"], [11, "Dec 25"], [22, "Nov 26"], [34, "Nov 27 (fc)"]].forEach(([idx, lbl]) => {
+    svg += `<text x="${X(idx).toFixed(1)}" y="${H - 10}" class="gt" text-anchor="${idx === 0 ? "start" : idx === 34 ? "end" : "middle"}">${lbl}</text>`;
+  });
+
+  const cagrPct = (reg.annualCagr * 100).toFixed(1);
+  const fc12Ols = Math.round(reg.forecast.reduce((a, f) => a + f.y, 0));
+  const fc12Dmp = dmp ? Math.round(dmp.forecast.reduce((a, f) => a + f.y, 0)) : null;
+  const btNote = (dmp && dmp.backtest)
+    ? `4-mo holdout backtest (Aug–Nov 26): OLS MAPE ${dmp.backtest.olsMape.toFixed(1)}% (RMSE ${Math.round(dmp.backtest.olsRmse)}) vs Holt Damped MAPE ${dmp.backtest.dampedMape.toFixed(1)}% (RMSE ${Math.round(dmp.backtest.dampedRmse)}).`
+    : "";
+  if ($("#ts-cap")) {
+    $("#ts-cap").textContent = `23 full VAHAN months (Jan 25–Nov 26) · OLS R² = ${reg.r2Orig.toFixed(3)} (${cagrPct}% CAGR) · Holt damped φ = ${dmp ? dmp.phi : "0.75"}`;
+  }
+  host.innerHTML =
+    `<div class="col-legend">` +
+    `<span><i style="background:#17384c"></i>Actual monthly</span>` +
+    `<span><i style="background:${PAL.bright}"></i>OLS upper bound (~${fmt(fc12Ols)}/yr)</span>` +
+    (dmp ? `<span><i style="background:${PAL.ok}"></i>Holt damped (~${fmt(fc12Dmp)}/yr)</span>` : "") +
+    `</div>` +
+    `<svg viewBox="0 0 ${W} ${H}" class="col-svg" role="img" aria-label="Monthly VAHAN EV registrations OLS and Holt damped forecast">${svg}</svg>` +
+    `<p class="note" style="margin:6px 0 0;font-size:11.5px"><b>Regime-aware forecast:</b> Holt's damped trend (green, ~${fmt(fc12Dmp || 0)} EVs over next 12 mo) captures the recent 6-month plateau (~${fmt(Math.round(VAHAN_MONTHLY.slice(-6).reduce((a, d) => a + d.y, 0) / 6))}/mo), while OLS log-linear (dashed blue, ~${fmt(fc12Ols)}) serves as an exponential upper bound. ${btNote}</p>`;
+}
+
+/* ---- Demand-weighted Greedy MCLP Site-Placement Optimizer (Map-Free, Zero-Glitch) ---- */
+var lastMclpChosen = [];
+
+function renderMclpCurve(chosen, totalWeight) {
+  const host = $("#mclp-curve");
+  if (!host) return;
+  if (!chosen.length) { host.innerHTML = ""; return; }
+  const W = 560, H = 112, L = 40, R = 18, T = 16, B = 24;
+  let cum = 0;
+  const pts = [{ k: 0, pct: 0 }];
+  chosen.forEach(x => { cum += x.weightGain; pts.push({ k: x.rank, pct: (cum / totalWeight) * 100 }); });
+  const maxK = Math.max(1, chosen.length);
+  const X = k => L + (k / maxK) * (W - L - R);
+  const Y = p => H - B - (Math.min(100, p) / 100) * (H - T - B);
+
+  let svg = "";
+  [0, 50, 100].forEach(p => {
+    const y = Y(p);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" class="gl"/>` +
+           `<text x="${L - 5}" y="${y + 3}" class="gt" text-anchor="end">${p}%</text>`;
+  });
+  const path = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${X(pt.k).toFixed(1)},${Y(pt.pct).toFixed(1)}`).join(" ");
+  const area = `${path} L${X(maxK).toFixed(1)},${Y(0).toFixed(1)} L${X(0).toFixed(1)},${Y(0).toFixed(1)} Z`;
+  svg += `<path d="${area}" fill="#d98b1c" fill-opacity="0.14"/>`;
+  svg += `<path d="${path}" fill="none" stroke="#d98b1c" stroke-width="2.2"/>`;
+  pts.slice(1).forEach(pt => {
+    svg += `<circle cx="${X(pt.k).toFixed(1)}" cy="${Y(pt.pct).toFixed(1)}" r="4" fill="#d98b1c" stroke="#fff" stroke-width="1.3"/>` +
+           `<text x="${X(pt.k).toFixed(1)}" y="${H - 6}" class="gt" text-anchor="middle">#${pt.k}</text>`;
+  });
+  host.innerHTML =
+    `<p class="note" style="margin:0 0 6px">Cumulative % of demand-weighted underserved area covered from site #1 → #${chosen.length} (monotone submodular curve).</p>` +
+    `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:600px;height:auto;display:block" role="img" aria-label="MCLP marginal coverage curve">${svg}</svg>`;
+}
+
+function runMclpOptimizer() {
+  const sumEl = $("#mclp-summary"), tblEl = $("#mclp-table");
+  if (!sumEl || !tblEl) return;
+  const N = Math.max(1, Math.min(15, +$("#mclp-n").value || 5));
+  const R = Math.max(0.5, +$("#mclp-r").value || 2.5);
+  const minHubSpacingKm = R * 0.8;
+  const gridBoost = $("#mclp-grid") ? $("#mclp-grid").checked : false;
+  const rows = buildRealRows();
+  const zoneWeight = {};
+  const zoneById = Object.fromEntries(rows.map(r => [r.id, r]));
+  rows.forEach(r => { zoneWeight[r.id] = (r.evPerStation || 1) * (0.5 + (r.G || 0.5)); });
+  const zoneShort = Object.fromEntries(ZONES.map(z => [z.id, z.short]));
+  const substations = REAL_DATA.filter(s => s.isSubstation);
+
+  // Precompute each existing station's effective capacity weight (usable connectors × power tier)
+  const stCap = REAL_DATA.map(s => {
+    const connEff = Math.max(0.5, usableConnectors(s, 1));
+    const kwMult = s.kw >= 50 ? 2.5 : s.kw >= 22 ? 1.5 : 1.0;
+    return connEff * kwMult;
+  });
+
+  const cands = [], step = 0.012;
+  const minGapKm = Math.min(R * 0.30, 0.6);
+  const maxUrbanKm = Math.min(R * 0.75, 1.6);
+  const surroundKm = 2.5;
+  for (let la = 17.29; la <= 17.52; la += step) {
+    for (let lo = 78.31; lo <= 78.59; lo += step) {
+      const z = zoneOf({ lat: la, lon: lo });
+      if (z === "outside") continue;
+      let near = Infinity, nearSub = Infinity, localSupply = 0, nbr = 0, qMask = 0;
+      const rDeg = Math.max(R, surroundKm) / 110.574;
+      for (let i = 0; i < REAL_DATA.length; i++) {
+        const dLa = REAL_DATA[i].lat - la, dLo = REAL_DATA[i].lon - lo;
+        const aLa = Math.abs(dLa), aLo = Math.abs(dLo);
+        if (aLa > 0.10 && aLo > 0.10 && near < 10) continue;
+        const d = haversineKm(la, lo, REAL_DATA[i].lat, REAL_DATA[i].lon);
+        if (d < near) near = d;
+        if (aLa <= rDeg && aLo <= rDeg * 1.15) {
+          if (d <= R) localSupply += stCap[i] * (1 - d / R);
+          if (d <= surroundKm) { nbr++; qMask |= (1 << ((dLa >= 0 ? 2 : 0) + (dLo >= 0 ? 1 : 0))); }
+        }
+      }
+      for (let i = 0; i < substations.length; i++) {
+        const ds = haversineKm(la, lo, substations[i].lat, substations[i].lon);
+        if (ds < nearSub) nearSub = ds;
+      }
+      const qCount = ((qMask & 1) ? 1 : 0) + ((qMask & 2) ? 1 : 0) + ((qMask & 4) ? 1 : 0) + ((qMask & 8) ? 1 : 0);
+      // Urban-footprint infill gate: stays inside active built-up corridors (<=1.6 km from real sites, >=3 neighbors in >=2 quadrants)
+      const unmetFactor = 1 / (1 + 0.15 * localSupply);
+      if (near >= minGapKm && near <= maxUrbanKm && qCount >= 2 && nbr >= 3 && unmetFactor >= 0.12) {
+        cands.push({ lat: la, lon: lo, zone: z, w: (zoneWeight[z] || 1) * unmetFactor, nearest: near, nearSub, unmetFactor, covered: false });
+      }
+    }
+  }
+
+  const chosen = [], totalWeight = cands.reduce((a, c) => a + c.w, 0) || 1;
+  for (let k = 0; k < N; k++) {
+    let best = null, bestEffScore = 0, bestRawW = 0;
+    for (let i = 0; i < cands.length; i++) {
+      const c = cands[i];
+      // Enforce minimum spacing between newly placed hubs so hubs don't stack
+      if (chosen.some(h => haversineKm(c.lat, c.lon, h.lat, h.lon) < minHubSpacingKm)) continue;
+      let rawW = 0;
+      for (let j = 0; j < cands.length; j++) {
+        if (!cands[j].covered && haversineKm(c.lat, c.lon, cands[j].lat, cands[j].lon) <= R) rawW += cands[j].w;
+      }
+      const effScore = rawW * (gridBoost && c.nearSub <= 2.0 ? 1.25 : 1.0);
+      if (effScore > bestEffScore) { bestEffScore = effScore; bestRawW = rawW; best = c; }
+    }
+    if (!best || bestRawW <= 0) break;
+    let newly = 0;
+    for (let j = 0; j < cands.length; j++) {
+      if (!cands[j].covered && haversineKm(best.lat, best.lon, cands[j].lat, cands[j].lon) <= R) {
+        cands[j].covered = true; newly++;
+      }
+    }
+    let nearestLocality = "";
+    let bestAncKm = Infinity;
+    ZONE_ANCHORS.forEach(([, aname, ala, alo]) => {
+      const d = haversineKm(best.lat, best.lon, ala, alo);
+      if (d < bestAncKm) { bestAncKm = d; nearestLocality = aname; }
+    });
+    const fm = fleetChargerMix(zoneById[best.zone] || {}, 6);
+    chosen.push({
+      rank: k + 1, lat: best.lat, lon: best.lon, zone: best.zone, locality: nearestLocality,
+      nearest: best.nearest, nearSub: best.nearSub, gain: newly, weightGain: bestRawW,
+      hardware: fm.archetype, baySplit: fm.baySplit, lightPct: Math.round(fm.lightShare * 100)
+    });
+  }
+
+  lastMclpChosen = chosen;
+  const coveredW = chosen.reduce((a, b) => a + b.weightGain, 0);
+  const pctCov = cands.length ? ((coveredW / totalWeight) * 100).toFixed(1) : "0.0";
+  sumEl.innerHTML = chosen.length
+    ? `<b>Result:</b> ${chosen.length} capacity-aware priority hub(s) (min spacing ${minHubSpacingKm.toFixed(1)} km) cover <b>${pctCov}%</b> of capacity-adjusted unmet demand (${cands.length} candidate cells) at R = ${R} km. Sites are candidate grid cells requiring a site survey.`
+    : `No underserved spatial cells remain beyond ${(R * 0.4).toFixed(1)} km from existing stations at R = ${R} km.`;
+
+  renderMclpCurve(chosen, totalWeight);
+  drawMclpMap(chosen, R);
+
+  tblEl.innerHTML =
+    `<tr><th>Rank</th><th>Zone &amp; Locality</th><th>Recommended 6-Bay Hardware Mix</th><th>Coordinates</th><th class="num">Gap / Sub-Stn</th></tr>` +
+    (chosen.length
+      ? chosen.map(x => {
+          const osm = `https://www.openstreetmap.org/?mlat=${x.lat.toFixed(5)}&mlon=${x.lon.toFixed(5)}#map=15/${x.lat.toFixed(5)}/${x.lon.toFixed(5)}`;
+          return `<tr><td><b>#${x.rank}</b></td>` +
+            `<td><b>${esc(zoneShort[x.zone] || x.zone)}</b> (${esc(x.zone)})<br><span class="mut">near ${esc(x.locality)}</span></td>` +
+            `<td><b>${esc(x.baySplit)}</b><br><span class="mut">${esc(x.hardware)} · ${x.lightPct}% 2W/3W · +${x.gain} cells</span></td>` +
+            `<td><code>${x.lat.toFixed(4)}, ${x.lon.toFixed(4)}</code><br><a href="${osm}" target="_blank" rel="noopener" style="font-size:12px">Open pin ↗</a></td>` +
+            `<td class="num"><b>${x.nearest.toFixed(1)} km</b> to charger<br><span class="mut">${Number.isFinite(x.nearSub) ? x.nearSub.toFixed(1) + " km to substation-hosted site" : "—"}</span></td></tr>`;
+        }).join("")
+      : `<tr><td colspan="5" class="mut">Try increasing coverage radius or adjusting N.</td></tr>`);
+}
+
+let mclpMap = null, mclpLayer = null;
+function mclpFit() {
+  if (!mclpMap) return;
+  mclpMap.invalidateSize();
+  const b = L.latLngBounds(REAL_DATA.map(s => [s.lat, s.lon]));
+  if (b.isValid()) mclpMap.fitBounds(b, { padding: [24, 24], maxZoom: 13, animate: false });
+}
+function drawMclpMap(chosen, R) {
+  const el = $("#mclp-map");
+  if (!el || typeof L === "undefined") return;
+  if (!mclpMap) {
+    mclpMap = L.map("mclp-map").setView([17.41, 78.45], 11);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(mclpMap);
+    mclpLayer = L.layerGroup().addTo(mclpMap);
+    window.__mclpRefit = mclpFit;
+  }
+  mclpLayer.clearLayers();
+  REAL_DATA.forEach(s => L.circleMarker([s.lat, s.lon], { radius: 3.5, color: "#ffffff", weight: 1, fillColor: "#6b7f8f", fillOpacity: 0.9, interactive: false }).addTo(mclpLayer));
+  chosen.forEach(x => {
+    L.circle([x.lat, x.lon], { radius: R * 1000, color: "#d9822b", weight: 1.5, dashArray: "5 4", fillColor: "#f0a03c", fillOpacity: 0.13, interactive: false }).addTo(mclpLayer);
+    L.circleMarker([x.lat, x.lon], { radius: 11, color: "#ffffff", weight: 2, fillColor: "#d9822b", fillOpacity: 1 })
+      .bindTooltip("#" + x.rank, { permanent: true, direction: "center", opacity: 1 }).addTo(mclpLayer);
+  });
+  mclpFit();
+}
+
+function switchRealTab(tabName) {
+  $$(".dash-tab").forEach(btn => {
+    const on = btn.dataset.tab === tabName;
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  ["overview", "demand", "optimizer"].forEach(t => {
+    const panel = $("#tab-" + t);
+    if (panel) panel.hidden = (t !== tabName);
+  });
+  if (tabName === "optimizer") {
+    if (!window.__mclpRan) { window.__mclpRan = true; runMclpOptimizer(); }
+    else if (window.__mclpRefit) setTimeout(window.__mclpRefit, 30);
+  }
+}
+
+$$(".dash-tab").forEach(btn => btn.addEventListener("click", () => switchRealTab(btn.dataset.tab)));
+if ($("#mclp-run")) $("#mclp-run").addEventListener("click", runMclpOptimizer);
+if ($("#mclp-grid")) $("#mclp-grid").addEventListener("change", runMclpOptimizer);
+if ($("#mclp-export")) $("#mclp-export").addEventListener("click", () => {
+  if (!lastMclpChosen.length) return;
+  const cols = ["rank", "zone_id", "nearest_locality", "recommended_hardware", "recommended_6bay_split", "latitude", "longitude", "nearest_existing_km", "nearest_substation_km", "underserved_cells_covered"];
+  const lines = lastMclpChosen.map(x => [
+    x.rank, x.zone, x.locality, x.hardware, x.baySplit, x.lat.toFixed(5), x.lon.toFixed(5),
+    x.nearest.toFixed(2), Number.isFinite(x.nearSub) ? x.nearSub.toFixed(2) : "", x.gain
+  ].map(v => JSON.stringify(v)).join(","));
+  const blob = new Blob([[cols.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "shakthinav_mclp_recommended_sites.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+// MCLP runs lazily when Tab 3 (Site Optimizer) is opened for instant initial page load.

@@ -77,7 +77,8 @@ $("#datav").innerHTML =
   `<li><b>Snapshot:</b> the bundled Telangana list is from April 2024.</li>` +
   `<li><b>Registrations:</b> EV counts on the Gap view are VAHAN registrations for 2025-26, not the whole fleet.</li>` +
   `<li><b>Inferred:</b> vehicle type and car brands are typical for the connector standard, not reported by a source.</li>` +
-  `<li><b>Simulated:</b> queues, slot availability and booking are placeholders for our future roadmap; operational status can also be shown in a clearly labelled simulation mode.</li>` +
+  `<li><b>Optimization (Real-Data Driven):</b> the Greedy MCLP Site-Placement Optimizer on the Gap view uses real station coordinates, proximity to the government-listed substation-hosted charging sites (a grid-access proxy; no feeder-capacity data is used), and real VAHAN 2025–26 zone demand pressure.</li>` +
+  `<li><b>Simulated status:</b> operational status can be toggled in a clearly labelled simulation mode for demonstration only; it is never stored in source data or counted toward confidence C.</li>` +
   `<li><b>Synthetic connector examples:</b> an optional Stations-page display overlay can show illustrative connector types, power ratings and counts for records with missing connector metadata. These examples are not stored in the source dataset and are excluded from filters, exports, confidence and gap calculations.</li></ul></div>`;
 
 /* ---- CSV export of every station currently active on this site ---- */
@@ -90,3 +91,20 @@ $("#dl-csv").onclick = () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "shakthinav_stations.csv"; a.click();
   URL.revokeObjectURL(a.href);
 };
+
+$("#btn-tg").onclick = () => {
+  const rows = TG_STATIONS.map((a, i) => ({ id: "TG-" + String(i + 1).padStart(4, "0"), name: "Station in " + a[0], lat: a[1], lon: a[2], operator: "", address: "", access: "",
+    sources: "Telangana govt list (Apr 2024)", status: "Unknown", verified: "", url: "", zone: a[0], conn: [{ type: "Unknown", kw: null, qty: null }] }));
+  const saved = CustomDataset.save({ name: "Telangana statewide (govt list, real locations)", uploadedAt: new Date().toISOString(), rows, skipped: 0 });
+  if (!saved.ok) { $("#csv-status").innerHTML = `<span class="badge bad">STORAGE ERROR</span> ${esc(saved.error)}`; return; }
+  location.reload();
+};
+
+
+$("#datav").innerHTML +=
+  `<div class="card narrow"><h2 style="margin-top:0">Production Architecture &amp; National Scale Path</h2>` +
+  `<p class="note">This live web app runs 100% client-side in the browser for zero-latency offline-safe demos. A production version would move to a server:</p><ul>` +
+  `<li><b>Spatial Indexing (20,000+ sites):</b> Move browser grid MCLP &amp; DBSCAN to PostGIS + Uber H3 hex tiles (resolution 7/8) for sub-second national queries.</li>` +
+  `<li><b>Live Telemetry Ingestion:</b> Consume CPO charger uptime via OCPI 2.2.1 / BEE National EV Portal feeds while keeping citizen OTP-verified reports as a 6-hour-decaying fallback signal.</li>` +
+  `<li><b>Confidence-gated verdicts:</b> Gap verdicts stay suppressed until data confidence reaches <code>C ≥ 0.60</code>, so planners never act on thin data.</li>` +
+  `</ul></div>`;
