@@ -115,7 +115,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .map-legend summary::after{content:"▾";font-size:11px;color:var(--muted)}
 .map-legend:not([open]) summary::after{content:"▸"}
 .legend-body{margin-top:6px}
-.legend-body div{display:flex;align-items:center;gap:7px;margin:2.5px 0}
+.legend-body .leg-group{display:block;margin:0}
+.legend-body .leg-group[hidden]{display:none}
+.legend-body .leg-row{display:flex;align-items:center;gap:7px;margin:3px 0}
 .legend-body small{display:block;color:#506777;margin-top:5px;line-height:1.35}
 .legend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:0 0 9px;border:1px solid #fff;box-shadow:0 0 0 1px #8da5b5}
 .legend-dot.rapid{background:#1d4ed8}.legend-dot.fast{background:#0d9488}.legend-dot.slow{background:#d97706}
@@ -540,3 +542,16 @@ body[data-page="gap"] .takeaway { padding: 13px 16px; margin-bottom: 18px; font-
 .eq{background:#f4f9fd;border-left:4px solid #517891;padding:10px 14px;border-radius:6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.7;overflow-x:auto;margin:10px 0}
 .st-built{color:#126b45;font-weight:700}.st-proto{color:#9a6200;font-weight:700}.st-road{color:#5b6b78;font-weight:700}
 .ok-chip{background:#e3f5ec;color:#126b45;border-radius:999px;padding:1px 9px;font-weight:700;font-size:12px}
+
+
+/* ---- v9 Executive Presentation Polish ---- */
+.card { box-shadow: 0 2px 10px rgba(23, 56, 76, 0.045); }
+.kpis-exec .kpi { border-top: 3.5px solid var(--blue-deep); box-shadow: 0 2px 8px rgba(23, 56, 76, 0.045); }
+.kpis-exec .kpi.kpi-t-blue { border-top-color: #2563eb; }
+.kpis-exec .kpi.kpi-t-teal { border-top-color: #0d9488; }
+.kpis-exec .kpi.kpi-t-red { border-top-color: #c94a43; background: #fffafa; }
+.kpis-exec .kpi.kpi-t-red b { color: #b3261e; }
+.kpis-exec .kpi.kpi-t-green { border-top-color: #14794f; }
+.kpis-exec .kpi.kpi-t-green b { color: #14794f; }
+.card-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.exec-matrix-card table tr:hover td { background: #f6fbff; }

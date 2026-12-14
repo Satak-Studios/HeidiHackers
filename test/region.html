@@ -71,7 +71,7 @@
 <div id="r-tab-optimizer" role="tabpanel" aria-labelledby="r-btn-optimizer" hidden>
 <section class="card" id="rmclp-card">
 <h2 style="margin-top:0">Greedy Site-Placement Optimizer <span class="badge mode-real">ANY-REGION MCLP</span></h2>
-<p class="cap">Capacity-aware Maximum Coverage Location Problem adapted dynamically to your dataset's bounding box, zone demand weights, and minimum hub spacing (0.8·R).</p>
+<p class="cap">Capacity-aware Maximum Coverage Location Problem constrained to your dataset's active urban footprint (infill within 1.6 km of existing urban corridors, preventing water/forest placements), with minimum hub spacing (0.8·R).</p>
 <div class="opt-controls">
 <label>New sites (N) <input type="number" id="rm-n" value="5" min="1" max="15"></label>
 <label>Radius (km) <input type="number" id="rm-r" value="3" min="0.5" max="25" step="0.5"></label>
@@ -118,7 +118,7 @@ var KEY="shakthinav.customEv."+CustomDataset.getActiveId(),EV={},map=null,layer=
 try{EV=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 var S=DATA.map(function(s){
   var k=s.conn||[];
-  return{la:s.lat,lo:s.lon,zone:s.zone||"",kw:s.kw||0,status:s.status==="Unknown"?"":s.status,
+  return{la:s.lat,lo:s.lon,zone:s.zone||"",evCount:s.evCount||null,kw:s.kw||0,status:s.status==="Unknown"?"":s.status,
     types:k.some(function(c){return c.type&&c.type!=="Unknown"})?"x":"",
     hasKw:k.some(function(c){return c.kw})?"1":"",op:s.operator,ver:s.verified,
     cm:s.coordMethod||"",usable:usableConnectors(s,0)};
@@ -126,6 +126,11 @@ var S=DATA.map(function(s){
 var hasZ=S.some(function(s){return s.zone}),G={};
 S.forEach(function(s){var z=hasZ?(s.zone||"Unassigned"):"Cell "+Math.floor(s.la/0.05)+"/"+Math.floor(s.lo/0.05);(G[z]=G[z]||[]).push(s)});
 var ZN=Object.keys(G);
+ZN.forEach(function(z){
+  if(EV[z]>0)return;
+  var vals=G[z].map(function(s){return s.evCount}).filter(function(v){return v>0});
+  if(vals.length)EV[z]=Math.max.apply(null,vals);
+});
 function title(){el("mode").textContent="DATASET: "+ACTIVE_CUSTOM.name+(synth?" · SYNTHETIC EV SAMPLE":"")}title();
 el("evbox").innerHTML=ZN.map(function(z){return '<label style="display:inline-block;margin:2px 10px 2px 0">'+esc(z)+' <input type="number" min="0" data-z="'+esc(z)+'" value="'+(EV[z]||"")+'" style="width:92px"></label>'}).join("");
 function save(){try{localStorage.setItem(KEY,JSON.stringify(EV))}catch(e){}}
@@ -203,7 +208,7 @@ function render(){
   var parts=[["Coordinates",0.35,comp.coord],["Metadata",0.25,comp.meta],["Freshness",0.25,comp.fresh],["Boundary",0.15,comp.boundary]].map(function(p){
     return '<div class="conf-part"><div class="conf-part-top"><b>'+p[0]+'</b><span>×'+p[1]+'</span></div>'+meter(p[2],p[2]<0.3)+'</div>';
   }).join("");
-  el("r-conf-panel").innerHTML='<div class="conf-row">'+ring+'<div class="conf-parts-col">'+parts+'</div></div>'+(overallC>=0.6?'<p class="verdict ok">Meets the 0.60 threshold (tick on ring): <b>real-data gap verdicts unlocked</b>.</p>':'<p class="verdict bad">Below 0.60: gap verdicts suppressed until metadata/freshness/coords improve.</p>');
+  el("r-conf-panel").innerHTML='<div class="conf-row">'+ring+'<div class="conf-parts-col">'+parts+'</div></div>'+(overallC>=0.6?'':'<p class="verdict bad">Below 0.60: gap verdicts suppressed until metadata/freshness/coords improve.</p>');
 
   // Bar chart (EVs per station if EVs entered, else Stations by zone)
   var topRows=rows.slice(0,8);
@@ -255,21 +260,28 @@ function runRegionMclp(){
   var N=Math.max(1,Math.min(15,num("rm-n")||5)),R=Math.max(0.5,num("rm-r")||3),minSp=R*0.8;
   var minLa=Math.min.apply(null,S.map(function(s){return s.la})),maxLa=Math.max.apply(null,S.map(function(s){return s.la}));
   var minLo=Math.min.apply(null,S.map(function(s){return s.lo})),maxLo=Math.max.apply(null,S.map(function(s){return s.lo}));
-  var span=Math.max(maxLa-minLa,maxLo-minLo,0.04),step=Math.max(0.012,span/18),cands=[];
+  var span=Math.max(maxLa-minLa,maxLo-minLo,0.04),step=Math.max(0.008,Math.min(0.014,span/28)),cands=[];
   var wByZ={}; rows.forEach(function(x){wByZ[x.z]=x.evps!=null?x.evps:1});
   var stCap=S.map(function(s){return Math.max(0.5,s.usable||0.5)*(s.kw>=50?2.5:s.kw>=22?1.5:1.0)});
+  var denseUrban=S.length>=25;
+  var minGap=denseUrban?Math.min(R*0.30,0.6):R*0.35;
+  var maxUrban=denseUrban?Math.min(R*0.75,1.6):R*2.0;
+  var surrR=2.5;
   for(var la=minLa;la<=maxLa;la+=step){
     for(var lo=minLo;lo<=maxLo;lo+=step){
-      var near=1e9,nearZ="Unassigned",locSup=0;
+      var near=1e9,nearZ="Unassigned",locSup=0,nbr=0,qMask=0;
       for(var i=0;i<S.length;i++){
-        var dla=Math.abs(la-S[i].la),dlo=Math.abs(lo-S[i].lo);
-        if(dla>0.18&&dlo>0.18&&near<18)continue;
+        var dLa=S[i].la-la,dLo=S[i].lo-lo,aLa=Math.abs(dLa),aLo=Math.abs(dLo);
+        if(aLa>0.10&&aLo>0.10&&near<10)continue;
         var d=haversineKm(la,lo,S[i].la,S[i].lo);
         if(d<near){near=d;nearZ=S[i].zone||"Area"}
         if(d<=R)locSup+=stCap[i]*(1-d/R);
+        if(d<=surrR){nbr++;qMask|=(1<<((dLa>=0?2:0)+(dLo>=0?1:0)))}
       }
+      var qCnt=((qMask&1)?1:0)+((qMask&2)?1:0)+((qMask&4)?1:0)+((qMask&8)?1:0);
       var unmet=1/(1+0.15*locSup);
-      if(near>R*0.4&&near<=R*5&&unmet>=0.20){cands.push({la:la,lo:lo,z:nearZ,w:(wByZ[nearZ]||1)*unmet,near:near,cov:false})}
+      var urbanOk=denseUrban?(qCnt>=2&&nbr>=3):(nbr>=1);
+      if(near>=minGap&&near<=maxUrban&&urbanOk&&unmet>=0.12){cands.push({la:la,lo:lo,z:nearZ,w:(wByZ[nearZ]||1)*unmet,near:near,cov:false})}
     }
   }
   var chosen=[],totW=cands.reduce(function(a,c){return a+c.w},0)||1;

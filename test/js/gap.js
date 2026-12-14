@@ -193,7 +193,7 @@ function renderConfPanel(rows) {
     `<div class="conf-part"><div class="conf-part-top"><b>${labels[k]}</b><span>×${CONF_WEIGHTS[k]}</span></div>${meter(comp[k], comp[k] < 0.3)}</div>`).join("");
   $("#conf-panel").innerHTML = `<div class="conf-row">${ring}<div class="conf-parts-col">${parts}</div></div>` +
     (C >= CONF_THRESHOLD
-      ? `<p class="verdict ok">Meets the 0.60 threshold (tick on ring): <b>real-data gap verdicts unlocked</b> across cleared zones.</p>`
+      ? ""
       : `<p class="verdict bad">Below the 0.60 line (tick on ring): gap verdicts suppressed, zones shown as <b>Insufficient data</b>.</p>`);
 }
 
@@ -236,12 +236,20 @@ function renderRealDashboard(rows) {
   const totalEv = rows.reduce((a, r) => a + r.ev, 0);
 
   const overallC = Object.keys(CONF_WEIGHTS).reduce((a, k) => a + CONF_WEIGHTS[k] * mean(REAL_DATA.map(s => s.comp[k])), 0);
+  const topGapZ = rows.slice().sort((a, b) => b.G - a.G)[0];
   $("#kpis").innerHTML = [
-    [fmt(REAL_DATA.length), "real station locations", ""],
-    [fmt(totalEv), "EVs registered 2025–26 (5 zones)", ""],
-    [overallC.toFixed(2), "data confidence C (needs ≥ 0.60)", overallC >= CONF_THRESHOLD ? "" : " kpi-bad"],
-    [`${rows.filter(r => r.ok).length} of ${rows.length}`, "zones cleared for gap verdicts", ""]
+    [fmt(REAL_DATA.length), "real charging sites (Hyderabad)", " kpi-t-blue"],
+    [fmt(totalEv), "registered EVs · VAHAN 2025–26", " kpi-t-teal"],
+    [`${topGapZ.short} (${topGapZ.G.toFixed(2)})`, `#1 priority gap · ${fmt(Math.round(topGapZ.mismatch.pLight))}:1 2W/3W`, " kpi-t-red"],
+    [`${overallC.toFixed(2)}`, `data confidence C (${rows.filter(r => r.ok).length}/${rows.length} zones ≥ 0.60)`, overallC >= CONF_THRESHOLD ? " kpi-t-green" : " kpi-bad"]
   ].map(([b, t, c]) => `<div class="kpi${c}"><b>${b}</b><span>${t}</span></div>`).join("");
+  if ($("#ch-gap-real")) {
+    const gapSorted = rows.slice().sort((a, b) => b.G - a.G);
+    $("#ch-gap-real").innerHTML = hbars(gapSorted.map(z => ({
+      label: `${z.short}`, value: z.G, text: z.G.toFixed(2),
+      color: z.G >= 0.65 ? PAL.bad : z.G >= 0.40 ? PAL.warn : PAL.bright
+    }))) + `<p class="hb-note"><span class="dot" style="background:${PAL.bad}"></span>High gap ≥ 0.65 <span class="dot" style="background:${PAL.warn}"></span>Moderate ≥ 0.40 <span class="dot" style="background:${PAL.bright}"></span>Lower</p>`;
+  }
   renderConfPanel(rows);
   renderFleetMix(rows);
   renderVahanForecast();
@@ -399,10 +407,10 @@ function renderFleetMismatchTable(rows) {
   if (!el) return;
   const sorted = rows.slice().sort((a, b) => b.G - a.G);
   el.innerHTML =
-    `<tr><th>Zone</th><th class="num">2W/3W EVs</th><th class="num">Usable 2W/3W conn</th><th class="num">2W/3W : conn</th>` +
-    `<th class="num">4W/HDV EVs</th><th class="num">Usable 4W conn</th><th class="num">4W : conn</th><th>Primary Bottleneck</th></tr>` +
+    `<tr><th>Zone</th><th class="num">Sites</th><th class="num">2W/3W : conn</th><th class="num">4W/HDV : conn</th><th class="num">Gap Score G</th><th>Primary Bottleneck</th></tr>` +
     sorted.map(r => {
       const m = r.mismatch;
+      const gPill = r.G >= 0.65 ? `<span class="pill bad">${r.G.toFixed(2)}</span>` : r.G >= 0.40 ? `<span class="pill warn">${r.G.toFixed(2)}</span>` : `<span class="pill ok">${r.G.toFixed(2)}</span>`;
       const bottleneck = (m.pLight > 250 && m.pCar > 60)
         ? '<span class="pill bad">Dual 2W/3W + 4W crunch</span>'
         : m.pLight > 250
@@ -411,8 +419,10 @@ function renderFleetMismatchTable(rows) {
         ? '<span class="pill warn">4W fast/AC deficit</span>'
         : '<span class="pill ok">Relatively balanced</span>';
       return `<tr><td><b>${esc(r.short)}</b> <span class="mut">${esc(r.id)}</span></td>` +
-        `<td class="num">${fmt(m.evLight)}</td><td class="num">${m.lightUsable.toFixed(1)}</td><td class="num"><b>${fmt(Math.round(m.pLight))}:1</b></td>` +
-        `<td class="num">${fmt(m.evCar)}</td><td class="num">${m.carUsable.toFixed(1)}</td><td class="num"><b>${fmt(Math.round(m.pCar))}:1</b></td>` +
+        `<td class="num">${r.n}</td>` +
+        `<td class="num"><b>${fmt(Math.round(m.pLight))}:1</b> <span class="mut">(${m.lightUsable.toFixed(0)}c)</span></td>` +
+        `<td class="num"><b>${fmt(Math.round(m.pCar))}:1</b> <span class="mut">(${m.carUsable.toFixed(0)}c)</span></td>` +
+        `<td class="num">${gPill}</td>` +
         `<td>${bottleneck}</td></tr>`;
     }).join("");
 }
@@ -688,11 +698,11 @@ function renderDashboard() {
   if ($("#real-dashboard")) $("#real-dashboard").hidden = syntheticMode;
   if ($("#synthetic-dashboard-view")) $("#synthetic-dashboard-view").hidden = !syntheticMode;
   const badge = $("#mode-badge");
-  badge.textContent = syntheticMode ? "SIMULATION MODE" : "REAL SOURCE DATA";
+  badge.textContent = syntheticMode ? "SIMULATION MODE" : "HYDERABAD PILOT · 1,062 REAL SITES";
   badge.className = "badge " + (syntheticMode ? "mode-sim" : "mode-real");
   $("#gap-lede").textContent = syntheticMode
     ? `Alternative scenario view using ${REAL_DATA.length} real Hyderabad locations with illustrative connector and status parameters.`
-    : "Where our data is thin, zone by zone, so we know what to fix first. Gap severity and data confidence are kept separate.";
+    : "Supply-vs-demand gap severity, 2W/3W vs 4W connector bottlenecks, regime-aware demand forecasts, and urban-infill MCLP hub placement.";
 
   if (syntheticMode) renderSyntheticDashboard(realRows);
   else { renderRealDashboard(realRows); renderDataVintage(realRows); }
@@ -903,27 +913,35 @@ function runMclpOptimizer() {
     return connEff * kwMult;
   });
 
-  const cands = [], step = 0.015;
+  const cands = [], step = 0.012;
+  const minGapKm = Math.min(R * 0.30, 0.6);
+  const maxUrbanKm = Math.min(R * 0.75, 1.6);
+  const surroundKm = 2.5;
   for (let la = 17.29; la <= 17.52; la += step) {
     for (let lo = 78.31; lo <= 78.59; lo += step) {
       const z = zoneOf({ lat: la, lon: lo });
       if (z === "outside") continue;
-      let near = Infinity, nearSub = Infinity, localSupply = 0;
-      const rDeg = R / 110.574;
+      let near = Infinity, nearSub = Infinity, localSupply = 0, nbr = 0, qMask = 0;
+      const rDeg = Math.max(R, surroundKm) / 110.574;
       for (let i = 0; i < REAL_DATA.length; i++) {
-        const dla = Math.abs(la - REAL_DATA[i].lat), dlo = Math.abs(lo - REAL_DATA[i].lon);
-        if (dla > 0.12 && dlo > 0.12 && near < 12) continue;
+        const dLa = REAL_DATA[i].lat - la, dLo = REAL_DATA[i].lon - lo;
+        const aLa = Math.abs(dLa), aLo = Math.abs(dLo);
+        if (aLa > 0.10 && aLo > 0.10 && near < 10) continue;
         const d = haversineKm(la, lo, REAL_DATA[i].lat, REAL_DATA[i].lon);
         if (d < near) near = d;
-        if (dla <= rDeg && dlo <= rDeg * 1.15 && d <= R) localSupply += stCap[i] * (1 - d / R);
+        if (aLa <= rDeg && aLo <= rDeg * 1.15) {
+          if (d <= R) localSupply += stCap[i] * (1 - d / R);
+          if (d <= surroundKm) { nbr++; qMask |= (1 << ((dLa >= 0 ? 2 : 0) + (dLo >= 0 ? 1 : 0))); }
+        }
       }
       for (let i = 0; i < substations.length; i++) {
         const ds = haversineKm(la, lo, substations[i].lat, substations[i].lon);
         if (ds < nearSub) nearSub = ds;
       }
-      // Capacity-aware unmet demand: a 3.3 kW socket leaves high unmet weight; a 60–120 kW hub discounts it heavily
+      const qCount = ((qMask & 1) ? 1 : 0) + ((qMask & 2) ? 1 : 0) + ((qMask & 4) ? 1 : 0) + ((qMask & 8) ? 1 : 0);
+      // Urban-footprint infill gate: stays inside active built-up corridors (<=1.6 km from real sites, >=3 neighbors in >=2 quadrants)
       const unmetFactor = 1 / (1 + 0.15 * localSupply);
-      if (near > R * 0.4 && unmetFactor >= 0.20) {
+      if (near >= minGapKm && near <= maxUrbanKm && qCount >= 2 && nbr >= 3 && unmetFactor >= 0.12) {
         cands.push({ lat: la, lon: lo, zone: z, w: (zoneWeight[z] || 1) * unmetFactor, nearest: near, nearSub, unmetFactor, covered: false });
       }
     }

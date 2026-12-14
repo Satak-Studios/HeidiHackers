@@ -153,6 +153,7 @@ const CustomDataset = {
     const iTypes = col("charger_types", "connector_type", "connector_types", "type", "connectors");
     const iKw = col("max_power_kw", "power_kw", "kw", "power");
     const iQty = col("connectors_reported", "connector_count", "qty", "quantity", "count");
+    const iEv = col("ev_count", "evs", "zone_ev_count", "zone_evs", "ev_registrations", "registered_evs");
 
     const rows = [];
     let skipped = 0;
@@ -178,6 +179,8 @@ const CustomDataset = {
         ? rawTypes.map((t, idx) => ({ type: t, kw, qty: idx === 0 ? qty : null }))
         : [{ type: "Unknown", kw, qty }];
 
+      const evNum = parseInt(String(get(iEv) || "").replace(/,/g, ""), 10);
+      const evCount = Number.isFinite(evNum) && evNum > 0 ? evNum : null;
       rows.push({
         id,
         name: get(iName) || "(unnamed station)",
@@ -192,6 +195,7 @@ const CustomDataset = {
         url: get(iUrl),
         zone: get(iZone),
         coordMethod: get(iCoord),
+        evCount,
         conn
       });
     }
@@ -205,8 +209,8 @@ const CustomDataset = {
   },
   downloadSample() {
     const sample = [
-      "id,name,latitude,longitude,operator,address,access,source,status,last_verified,charger_types,max_power_kw,connectors_reported",
-      "DEMO-01,Hitech City Fast Hub,17.4483,78.3915,Tata Power,Madhapur Main Rd Hyderabad,Public,Custom CSV,Operational,2026-11-15,CCS2; Type 2 (AC),60,4",
+      "id,name,latitude,longitude,zone,ev_count,operator,address,access,source,status,last_verified,coord_method,charger_types,max_power_kw,connectors_reported",
+      "DEMO-01,Hitech City Fast Hub,17.4483,78.3915,West,8257,Tata Power,Madhapur Main Rd Hyderabad,Public,Custom CSV,Operational,2026-11-15,Official / CPO API,CCS2; Type 2 (AC),60,4",
       "DEMO-02,Gachibowli Substation Hub,17.4401,78.3489,TSSPDCL,Near 132 kV Substation Gachibowli,Public,Custom CSV,Operational,2026-11-20,CCS2,120,2",
       "DEMO-03,Secunderabad 2W Plaza,17.4399,78.4983,Ather Grid,SD Road Secunderabad,Public,Custom CSV,Operational,2026-11-10,Type 7 (LECCS),3.0,3",
       "DEMO-04,LB Nagar Metro Parking,17.3457,78.5522,TGREDCO,LB Nagar Metro Station,Public,Custom CSV,Unknown,,Bharat AC-001,3.3,2",

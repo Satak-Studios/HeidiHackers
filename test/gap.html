@@ -10,52 +10,57 @@
 <main id="main" tabindex="-1">
 <div class="page-head">
 <div>
-<div class="title-row"><h1>Dashboard · Gap view</h1><span id="mode-badge" class="badge mode-real">REAL SOURCE DATA</span></div>
-<p class="lede" id="gap-lede">Where our data is thin, zone by zone, so we know what to fix first. Gap severity and data confidence are kept separate.</p>
+<div class="title-row"><h1>Executive Gap Dashboard</h1><span id="mode-badge" class="badge mode-real">HYDERABAD PILOT · 1,062 REAL SITES</span></div>
+<p class="lede" id="gap-lede">Supply-vs-demand gap severity, 2W/3W vs 4W connector bottlenecks, regime-aware demand forecasts, and urban-infill MCLP hub placement.</p>
 </div>
 </div>
 
 <!-- ================= REAL-DATA DASHBOARD VIEW ================= -->
 <div id="real-dashboard">
-<div class="kpis" id="kpis"></div>
+<div class="kpis kpis-exec" id="kpis"></div>
 
 <div class="dash-tabs" role="tablist" aria-label="Dashboard views">
-<button type="button" class="dash-tab" role="tab" id="btn-tab-overview" data-tab="overview" aria-selected="true" aria-controls="tab-overview"><span class="tab-step">1</span> Overview &amp; Audit</button>
+<button type="button" class="dash-tab" role="tab" id="btn-tab-overview" data-tab="overview" aria-selected="true" aria-controls="tab-overview"><span class="tab-step">1</span> Gap Verdicts &amp; Bottlenecks</button>
 <button type="button" class="dash-tab" role="tab" id="btn-tab-demand" data-tab="demand" aria-selected="false" aria-controls="tab-demand"><span class="tab-step">2</span> VAHAN Fleet &amp; Forecast</button>
 <button type="button" class="dash-tab" role="tab" id="btn-tab-optimizer" data-tab="optimizer" aria-selected="false" aria-controls="tab-optimizer"><span class="tab-step">3</span> Site Optimizer (MCLP)</button>
 </div>
 
-<!-- TAB 1: EXECUTIVE OVERVIEW & AUDIT PRIORITIES -->
+<!-- TAB 1: EXECUTIVE GAP VERDICTS & BOTTLENECKS -->
 <div id="tab-overview" role="tabpanel" aria-labelledby="btn-tab-overview">
 <div class="chart-grid">
-<section class="card chart-card"><h2>Data confidence</h2><p class="cap">Gap verdicts unlock only at C ≥ 0.60</p><div id="conf-panel"></div></section>
-<section class="card chart-card"><h2>EVs per station, by zone</h2><p class="cap">VAHAN registrations 2025–26 ÷ mapped station sites</p><div id="ch-evps"></div></section>
+<section class="card chart-card"><h2>Gap Severity Score (G) by zone</h2><p class="cap">G = 0.50·Demand + 0.30·Access + 0.20·Fleet-Matched Mix (0–1 scale)</p><div id="ch-gap-real"></div></section>
+<section class="card chart-card"><h2>Data confidence (C)</h2><p class="cap">C = 0.35·Coord + 0.25·Meta + 0.25·Fresh + 0.15·Boundary (threshold 0.60)</p><div id="conf-panel"></div></section>
 </div>
 
-<section class="card" id="audit-summary-card">
-<h2 style="margin-top:0">Zone Audit Queue &amp; Data Vintage <span class="badge mode-real">REAL SOURCE DATA</span></h2>
-<div id="top-zone-guide" class="zone-strip" style="margin:10px 0 12px"></div>
-<p class="note" id="map-vintage"></p>
-<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
-<button class="btn" id="btn-audit" type="button" style="margin:0">Download audit-queue CSV</button>
-<a class="btn alt" href="index.html" style="margin:0;text-decoration:none;display:inline-flex;align-items:center">Open interactive station map →</a>
+<section class="card exec-matrix-card">
+<div class="card-head-row">
+<div>
+<h2 style="margin:0">Zone Priority &amp; 2W/3W vs 4W Bottleneck Matrix</h2>
+<p class="cap" style="margin:3px 0 0">Splits VAHAN EV demand and reported usable connectors by vehicle class: light EV (2W/3W) vs car/HDV (4W).</p>
 </div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button class="btn" id="btn-audit" type="button" style="margin:0">Export Audit CSV</button>
+<a class="btn alt" href="index.html" style="margin:0;text-decoration:none;display:inline-flex;align-items:center">Open Station Map →</a>
+</div>
+</div>
+<div class="scroll" style="margin-top:12px"><table id="mismatch-table"></table></div>
+<div id="top-zone-guide" class="zone-strip" style="margin:14px 0 6px"></div>
+<p class="note" id="map-vintage" style="margin-bottom:0"></p>
 </section>
 
-<details class="detail-panel"><summary>Deep-dive tables, data checks &amp; audit priorities</summary>
-<p class="note" id="req-note">Zones are approximate (nearest anchor, no official RTA polygons). EVs are VAHAN registrations for 2025–26, not the full active fleet. Existing connectors are undercounted, so extra needed is an upper bound.</p>
-<div class="scroll"><table id="zone-table"></table></div>
-<h3 class="sub-hd">2W/3W vs 4W/HDV fleet-matched connector mismatch (drives M in Gap Score G)</h3>
-<p class="note">Splits VAHAN fleet demand and reported usable connectors by vehicle class: light EV (2W/3W: LEVDC, LECCS, Bharat AC-001, ≤3.3 kW) vs car/HDV (4W: CCS2, Type 2 &gt;3.3 kW, CHAdeMO, GB/T).</p>
-<div class="scroll"><table id="mismatch-table"></table></div>
+<details class="detail-panel"><summary>Supporting validation, sensitivity checks &amp; audit details</summary>
 <h3 class="sub-hd">Model sensitivity &amp; rank stability check</h3>
 <p class="note">Tests whether top-priority zones stay stable when Gap Score weights shift ±10% or planning ratio r varies (30–50 EVs/connector).</p>
 <div class="scroll"><table id="sensitivity-table"></table></div>
+<h3 class="sub-hd">EVs per mapped station, by zone</h3>
+<div id="ch-evps" style="max-width:640px;margin-bottom:14px"></div>
+<h3 class="sub-hd">Full zone summary</h3>
+<p class="note" id="req-note">Zones are approximate (nearest anchor, no official RTA polygons). EVs are VAHAN registrations for 2025–26, not the full active fleet.</p>
+<div class="scroll"><table id="zone-table"></table></div>
 <h3 class="sub-hd">Requirement by zone</h3>
 <div class="scroll"><table id="req-table"></table></div>
 <p class="note" id="req-check"></p>
 <h3 class="sub-hd">Confidence by zone</h3>
-<p class="note">C = 0.35 coordinates + 0.25 metadata + 0.25 freshness + 0.15 boundary.</p>
 <div class="scroll"><table id="conf-table"></table></div>
 <h3 class="sub-hd">Where the data is missing</h3>
 <p class="note" id="cover-note">Share of real stations in each zone that report each field. Red bars are under 25%.</p>
@@ -80,7 +85,7 @@
 <div id="tab-demand" role="tabpanel" aria-labelledby="btn-tab-demand" hidden>
 <div class="chart-grid">
 <section class="card chart-card"><h2>VAHAN fleet mix by zone <span class="badge mode-real">REAL RTO DATA</span></h2><p class="cap">76.0% of Hyderabad EVs are 2W/3W — drives charger hardware sizing (TG12 is 93.1% 2W/3W vs TG9 35.9% 4W)</p><div id="ch-fleet-mix"></div></section>
-<section class="card chart-card"><h2>Monthly EV growth forecast <span class="badge mode-real">OLS + HOLT DAMPED</span></h2><p class="cap" id="ts-cap">23 complete VAHAN months (Jan 2025 – Nov 2026) · log-linear fit + 12-mo 95% prediction band</p><div id="ch-vahan-ts"></div></section>
+<section class="card chart-card"><h2>Monthly EV growth forecast <span class="badge mode-real">OLS + HOLT DAMPED</span></h2><p class="cap" id="ts-cap">23 complete VAHAN months (Jan 2025 – Nov 2026) · log-linear fit + Holt damped trend</p><div id="ch-vahan-ts"></div></section>
 <section class="card chart-card"><h2>Extra connectors needed</h2><p class="cap" id="req-cap">3-year horizon · Low 15% · Base 25% · High 35% growth</p><div id="ch-req-real"></div>
 <div class="assume-strip">
 <label>r <input type="number" id="in-r" value="40" min="5" aria-label="Planning ratio r, EVs per connector"></label>
@@ -95,12 +100,12 @@
 <!-- TAB 3: GREEDY SITE-PLACEMENT OPTIMIZER (MCLP) -->
 <div id="tab-optimizer" role="tabpanel" aria-labelledby="btn-tab-optimizer" hidden>
 <section class="card" id="mclp-card">
-<h2 style="margin-top:0">Greedy Site-Placement Optimizer <span class="badge mode-real">MCLP ALGORITHM</span></h2>
-<p class="cap">Capacity-aware Maximum Coverage Location Problem (submodular greedy ≥ 63.2% of optimal): weights existing stations by usable connectors &amp; kW tier, enforces minimum hub spacing (0.8·R), and sizes each hub's 6-bay hardware split from VAHAN fleet mix.</p>
+<h2 style="margin-top:0">Greedy Site-Placement Optimizer <span class="badge mode-real">URBAN-INFILL MCLP</span></h2>
+<p class="cap">Capacity-aware Maximum Coverage Location Problem (submodular greedy ≥ 63.2% of optimal): constrained to active urban corridors (≤1.6 km from real sites), enforces minimum hub spacing (0.8·R), and sizes each hub's 6-bay hardware split from VAHAN fleet mix.</p>
 <div class="opt-controls">
 <label>New sites (N) <input type="number" id="mclp-n" value="5" min="1" max="15" aria-label="Number of new sites N"></label>
 <label>Radius (km) <input type="number" id="mclp-r" value="2.5" min="0.5" max="10" step="0.5" aria-label="Coverage radius R in km"></label>
-<label style="cursor:pointer;font-weight:500"><input type="checkbox" id="mclp-grid" checked style="width:auto"> Substation-site boost (+25% within 2 km, assumption)</label>
+<label style="cursor:pointer;font-weight:500"><input type="checkbox" id="mclp-grid" checked style="width:auto"> Substation-site boost (+25% within 2 km)</label>
 <div class="opt-btns">
 <button class="btn" id="mclp-run" type="button" style="margin:0">Optimize placement</button>
 <button class="btn alt" id="mclp-export" type="button" style="margin:0">Export sites CSV</button>
@@ -108,7 +113,7 @@
 </div>
 <p class="takeaway" id="mclp-summary" style="margin-bottom:16px"></p>
 <div id="mclp-map" class="mclp-map" role="region" aria-label="Map of existing stations and recommended hubs"></div>
-<p class="note" style="margin:8px 0 16px">Grey dots: existing mapped stations. Orange numbered markers: recommended hubs (dashed circle = coverage radius R). Candidate grid cells only, a site survey is still needed.</p>
+<p class="note" style="margin:8px 0 16px">Grey dots: existing mapped stations. Orange numbered markers: recommended urban-infill hubs (dashed circle = coverage radius R).</p>
 <div class="scroll"><table id="mclp-table"></table></div>
 <details class="detail-panel" open style="margin-top:16px"><summary>Submodular diminishing-returns coverage curve</summary>
 <div id="mclp-curve" style="padding:4px 0 8px"></div>

@@ -1,0 +1,3 @@
+/* If Leaflet could not load (offline), define a harmless stub so pages still render tables and charts. */
+(function(){if(window.L)return;var n=function(){return p};var p=new Proxy(n,{get:function(t,k){return k===Symbol.toPrimitive?function(){return 0}:p},apply:function(){return p},construct:function(){return p}});
+window.L=p;window.__noMap=true;document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll("#map,#rmap").forEach(function(e){e.innerHTML='<p style="padding:16px">Map tiles need an internet connection or the bundled Leaflet files in vendor/leaflet/.</p>'})})})();

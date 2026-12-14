@@ -156,7 +156,7 @@ const layer = L.layerGroup().addTo(map);
 map.on("click", e => { if (picking) { picking = false; setUser(e.latlng.lat, e.latlng.lng, false); } });
 
 const RING = { working: "#2fd18f", unavailable: "#e5595a", conflict: "#a77be0" };   // community-reported status ring
-const CLUSTER_COLOURS = ["#517891", "#57B9FF", "#77B1D4", "#2f6688", "#90D5FF", "#3e91bd", "#6b9dbb", "#28536d"];
+const CLUSTER_COLOURS = ["#7c3aed", "#db2777", "#059669", "#ea580c", "#2563eb", "#9333ea", "#dc2626", "#0891b2"];
 
 function drawClusters() {
   if (!$("#show-clusters").checked) { $("#cluster-note").textContent = ""; return; }
@@ -166,9 +166,9 @@ function drawClusters() {
     const m = DATA.filter((s, i) => res.labels[i] === c);
     const la = m.reduce((a, s) => a + s.lat, 0) / m.length, lo = m.reduce((a, s) => a + s.lon, 0) / m.length;
     L.circle([la, lo], { radius: (Math.max(...m.map(s => haversineKm(la, lo, s.lat, s.lon))) + 0.2) * 1000,
-      color: CLUSTER_COLOURS[c % CLUSTER_COLOURS.length], weight: 1.5, dashArray: "6 4", fillOpacity: 0.1, interactive: false }).addTo(layer);
+      color: CLUSTER_COLOURS[c % CLUSTER_COLOURS.length], weight: 2.5, dashArray: "7 5", fillOpacity: 0.18, interactive: false }).addTo(layer);
   }
-  DATA.forEach((s, i) => { if (res.labels[i] === -1) L.circleMarker([s.lat, s.lon], { radius: 11, color: "#8a97a8", weight: 1.5, dashArray: "2 3", fill: false, interactive: false }).addTo(layer); });
+  DATA.forEach((s, i) => { if (res.labels[i] === -1) L.circleMarker([s.lat, s.lon], { radius: 11, color: "#1e293b", weight: 2.2, dashArray: "3 3", fill: false, interactive: false }).addTo(layer); });
 }
 
 function drawExamples() {
