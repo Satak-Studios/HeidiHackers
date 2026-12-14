@@ -21,6 +21,7 @@ const NAV = [
 
 /* ---------------- custom CSV dataset (client-side, stored in this browser only) ---------------- */
 const BUNDLED_COUNT = DATA.length;
+const fmtInt = n => Number(n).toLocaleString("en-IN");
 
 function parseCsvRows(text) {
   const rows = [];
@@ -96,7 +97,19 @@ const CustomDataset = {
   load() {
     const st = this.loadState();
     if (!st.activeId || st.activeId === "hyd") return null;
+    const b = BUNDLED_DATASETS.find(d => d.id === st.activeId);
+    if (b) return this.loadBundled(b);
     return st.list.find(item => item.id === st.activeId) || null;
+  },
+  // Built-in datasets (Mumbai, India): parsed from the bundled CSV text; nothing is written to browser storage.
+  loadBundled(b) {
+    if (b._cache) return b._cache;
+    const csv = window[b.csvVar];
+    if (!csv) return null;
+    const r = this.parseCsv(csv, b.name);
+    if (!r.ok) return null;
+    r.payload.rows.forEach(row => { if (!row.evCount && b.ev && b.ev[row.zone]) row.evCount = b.ev[row.zone]; });
+    return (b._cache = { id: b.id, bundled: true, note: b.note, ...r.payload });
   },
   save(payload) {
     const st = this.loadState();
@@ -110,7 +123,7 @@ const CustomDataset = {
   },
   setActive(id) {
     const st = this.loadState();
-    st.activeId = (id && st.list.some(item => item.id === id)) ? id : "hyd";
+    st.activeId = (id && (st.list.some(item => item.id === id) || BUNDLED_DATASETS.some(d => d.id === id))) ? id : "hyd";
     this.saveState(st);
   },
   remove(id) {
@@ -272,12 +285,12 @@ function buildNav() {
       `<span>${esc(n.label)}${n.badge && count ? ` (${count})` : ""}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ""}</a>`; }).join("") +
     (() => {
       const savedList = CustomDataset.list();
-      if (!savedList.length) return "";
       const activeId = CustomDataset.getActiveId();
       const opts = `<option value="hyd"${activeId === "hyd" ? " selected" : ""}>Hyderabad (${BUNDLED_COUNT} sites)</option>` +
+        BUNDLED_DATASETS.map(d => `<option value="${esc(d.id)}"${activeId === d.id ? " selected" : ""}>${esc(d.name)} (${fmtInt(d.count)} sites)</option>`).join("") +
         savedList.map(d => `<option value="${esc(d.id)}"${activeId === d.id ? " selected" : ""}>${esc(d.name)} (${d.rows.length} sites)</option>`).join("");
       return `<div class="custom-nav-box">` +
-        `<b>${ACTIVE_CUSTOM ? "Custom CSV active" : "Saved datasets"}</b>` +
+        `<b>${ACTIVE_CUSTOM && !ACTIVE_CUSTOM.bundled ? "Custom CSV active" : "Dataset"}</b>` +
         `<select id="dataset-switcher" aria-label="Switch active dataset">${opts}</select>` +
         (ACTIVE_CUSTOM ? `<button class="btn alt" id="reset-custom-nav" type="button">Switch to Hyderabad</button>` : "") +
         `</div>`;

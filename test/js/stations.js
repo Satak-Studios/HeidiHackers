@@ -25,7 +25,9 @@ function stationRichness(s) {
 /* ---------- filters ---------- */
 const chargerTypes = [...new Set(DATA.flatMap(s => s.conn.map(c => c.type)).filter(t => t && t !== "Unknown"))].sort();
 $("#ft").innerHTML += chargerTypes.map(t => `<option>${esc(t)}</option>`).join("");
-$("#banner").textContent = ACTIVE_CUSTOM
+$("#banner").textContent = ACTIVE_CUSTOM && ACTIVE_CUSTOM.bundled
+  ? `Built-in dataset: ${DATA.length} sites from "${ACTIVE_CUSTOM.name}" (CPO API snapshot, Nov 2026, merged with open sources). Source statuses are not live. ${ACTIVE_CUSTOM.note || ""}`
+  : ACTIVE_CUSTOM
   ? `Custom CSV active: ${DATA.length} sites loaded from "${ACTIVE_CUSTOM.name}" in this browser. Use the dataset switcher in the menu or filters to switch back to the bundled ${BUNDLED_COUNT}-site dataset.`
   : `Data note: ${DATA.length} real Hyderabad sites from Telangana govt list (Apr 2024), Nov 2026 live CPO API snapshot, Open Charge Map & OpenStreetMap. Most sources do not report ` +
     `charger type, power or vehicle brands ("Not reported"). Source statuses are not live.`;
@@ -95,13 +97,14 @@ function stationDisplayVehicles(s) {
 }
 function filtered() {
   const q = $("#q").value.toLowerCase(), t = $("#ft").value, k = +$("#fk").value, v = $("#fv").value, d = $("#fd").value;
+  const nearOnly = $("#only-near").checked && user, rKm = nearOnly ? radiusKm() : 0;
   return DATA.filter(s =>
     (!q || (s.name + " " + s.operator + " " + s.address).toLowerCase().includes(q)) &&
     (!t || s.conn.some(c => c.type === t)) &&
     (!k || s.kw >= k) &&
     (!v || stationDisplayVehicles(s).includes(v)) &&
     (!d || (d === "substation" ? s.isSubstation : s.known)) &&
-    (!($("#only-near").checked && user) || distKm(s) <= radiusKm()));
+    (!nearOnly || distKm(s) <= rKm));
 }
 
 /* ---------- your location, nearest charger ---------- */
@@ -162,13 +165,15 @@ function drawClusters() {
   if (!$("#show-clusters").checked) { $("#cluster-note").textContent = ""; return; }
   const eps = +$("#eps").value, res = runDbscan(DATA, eps);
   $("#cluster-note").textContent = `${res.clusters} clusters and ${res.noise} isolated chargers at ε = ${eps} km. Dashed circles are clusters, grey dotted rings are isolated chargers.`;
+  const groups = Array.from({ length: res.clusters }, () => []);
+  DATA.forEach((s, i) => { if (res.labels[i] >= 0) groups[res.labels[i]].push(s); });
   for (let c = 0; c < res.clusters; c++) {
-    const m = DATA.filter((s, i) => res.labels[i] === c);
+    const m = groups[c];
     const la = m.reduce((a, s) => a + s.lat, 0) / m.length, lo = m.reduce((a, s) => a + s.lon, 0) / m.length;
     L.circle([la, lo], { radius: (Math.max(...m.map(s => haversineKm(la, lo, s.lat, s.lon))) + 0.2) * 1000,
       color: CLUSTER_COLOURS[c % CLUSTER_COLOURS.length], weight: 2.5, dashArray: "7 5", fillOpacity: 0.18, interactive: false }).addTo(layer);
   }
-  DATA.forEach((s, i) => { if (res.labels[i] === -1) L.circleMarker([s.lat, s.lon], { radius: 11, color: "#1e293b", weight: 2.2, dashArray: "3 3", fill: false, interactive: false }).addTo(layer); });
+  if (res.noise <= 800) DATA.forEach((s, i) => { if (res.labels[i] === -1) L.circleMarker([s.lat, s.lon], { radius: 11, color: "#1e293b", weight: 2.2, dashArray: "3 3", fill: false, interactive: false }).addTo(layer); });
 }
 
 function drawExamples() {
@@ -191,6 +196,17 @@ function drawMap(list) {
   drawClusters();
   drawExamples();
   drawUser();
+  if (list.length > 1500) {
+    // Large datasets (e.g. the 10,000-site India file): draw all pins on one canvas instead of one SVG node each.
+    const reported = new Set(reports.map(r => r.stationId));
+    layer.addLayer(L.pointLayer(list.map(s => {
+      const on = selected === s.id, ring = reported.has(s.id) ? RING[getCommunityStatus(s.id).key] : null, status = displayStatus(s);
+      return { id: s.id, lat: s.lat, lon: s.lon, r: on ? 10 : 5, w: on ? 3 : ring ? 3 : 1.2, stroke: on ? "#ffb000" : ring || "#ffffff",
+        fill: statusSimulation ? (STATUS_COLOUR[status] || STATUS_COLOUR.Unknown) : speedPinColor(s),
+        tip: statusSimulation ? `${esc(s.name)} · ${esc(status)} (simulated)` : `${esc(s.name)} · ${s.kw ? s.kw + " kW" : "Power not reported"}` };
+    }), { onClick: it => pick(it.id) }));
+    return;
+  }
   list.forEach(s => {
     const on = selected === s.id, ring = RING[getCommunityStatus(s.id).key], status = displayStatus(s);
     const fill = statusSimulation ? (STATUS_COLOUR[status] || STATUS_COLOUR.Unknown) : speedPinColor(s);

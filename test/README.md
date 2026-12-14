@@ -12,6 +12,11 @@ Run: open `gap.html` or `index.html` directly in any browser, or run `python3 -m
 - `region.html` — Any-Region Dashboard: Recomputes zone confidence, gap verdicts, interactive offline map, and MCLP hubs for any uploaded city CSV.
 - `reports.html` — Community Reports: Geofenced (75 m), rate-limited, 6-hour-decaying driver reports.
 
+## Built-in datasets
+- The menu's **Dataset** box switches between Hyderabad (default), Mumbai region (920 sites) and India (10,000 sites). No upload needed; the CSVs live in `data/bundled/` and load only when selected.
+- Large datasets draw their pins on one canvas layer and cluster with a grid index, so 10,000 sites stay smooth.
+- EV numbers: Mumbai 23,186 (FY2025-26 registrations, in the CSV); India about 10.0 million nationwide with Uttar Pradesh and Maharashtra entered. Other zones are left blank, not guessed.
+
 ## Data Honesty
 - 100% real station coordinates, connectors, power ratings, and VAHAN 2025–26 registrations.
 - Unreported live operational status is kept honestly as `Unknown` (weighted 0.5 in usable capacity).

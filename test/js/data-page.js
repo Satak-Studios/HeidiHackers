@@ -7,7 +7,7 @@ DATA.forEach(s => src[s.sources] = (src[s.sources] || 0) + 1);
 if (ACTIVE_CUSTOM) {
   $("#btn-reset-csv").hidden = false;
   $("#csv-status").innerHTML =
-    `<span class="badge ok">CUSTOM CSV ACTIVE</span> Loaded <b>${DATA.length}</b> stations from <b>${esc(ACTIVE_CUSTOM.name)}</b>` +
+    `<span class="badge ok">${ACTIVE_CUSTOM.bundled ? "BUILT-IN DATASET" : "CUSTOM CSV ACTIVE"}</span> Loaded <b>${DATA.length}</b> stations from <b>${esc(ACTIVE_CUSTOM.name)}</b>` +
     (ACTIVE_CUSTOM.skipped ? ` (${ACTIVE_CUSTOM.skipped} row(s) skipped due to missing/invalid coordinates)` : "") +
     `. <a href="index.html">Open Stations &amp; map →</a> · <a href="gap.html">Open Gap view →</a>`;
 } else {
@@ -19,14 +19,16 @@ function renderSavedDatasets() {
   const host = $("#saved-csv-list");
   if (!host) return;
   const list = CustomDataset.list();
-  if (!list.length) { host.innerHTML = ""; return; }
   const activeId = CustomDataset.getActiveId();
   host.innerHTML =
-    `<div class="saved-ds-wrap"><div class="saved-ds-head"><b>Saved datasets in this browser</b><span>Switch anytime without re-uploading</span></div>` +
+    `<div class="saved-ds-wrap"><div class="saved-ds-head"><b>Datasets</b><span>Built-in and saved. Switch anytime without re-uploading</span></div>` +
     `<div class="saved-ds-row${activeId === "hyd" ? " is-active" : ""}">` +
     `<div><b>Hyderabad (bundled)</b> <span class="mut">· ${BUNDLED_COUNT} sites</span></div>` +
     `<div class="saved-ds-actions">${activeId === "hyd" ? `<span class="badge ok">ACTIVE</span>` : `<button class="btn alt btn-sm" type="button" data-switch="hyd">Use</button>`}</div>` +
     `</div>` +
+    BUNDLED_DATASETS.map(d => `<div class="saved-ds-row${activeId === d.id ? " is-active" : ""}">` +
+      `<div><b>${esc(d.name)}</b> <span class="mut">· ${fmtInt(d.count)} sites · built in</span></div>` +
+      `<div class="saved-ds-actions">${activeId === d.id ? `<span class="badge ok">ACTIVE</span>` : `<button class="btn alt btn-sm" type="button" data-switch="${esc(d.id)}">Use</button>`}</div></div>`).join("") +
     list.map(d => {
       const isAct = activeId === d.id;
       return `<div class="saved-ds-row${isAct ? " is-active" : ""}">` +
