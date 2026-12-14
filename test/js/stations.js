@@ -6,15 +6,29 @@ let shown = PAGE_SIZE, selected = null;
 let statusSimulation = false; // UI-only demo overlay; never mutates DATA or analytics inputs.
 let connectorSimulation = false; // Synthetic connector examples are display-only; never added to DATA.
 
-const STATUS_COLOUR = { "Operational": "#14794f", "Not Operational": "#b3261e", "Unknown": "#6b7b88" };
+const STATUS_COLOUR = { "Operational": "#14794f", "Not Operational": "#b3261e", "Unknown": "#7a8b99" };
+function speedPinColor(s) {
+  if (s.kw >= 50) return "#1d4ed8";
+  if (s.kw >= 22) return "#0d9488";
+  if (s.kw > 0) return "#d97706";
+  return "#7a8b99";
+}
+function stationRichness(s) {
+  let sc = s.kw >= 50 ? 4 : s.kw >= 22 ? 3 : s.kw > 0 ? 2 : 0;
+  if (s.conn.some(c => c.type && c.type !== "Unknown")) sc += 2;
+  if (s.connKnown > 0) sc += 1;
+  if (s.operator) sc += 1;
+  if (s.status && s.status !== "Unknown") sc += 1;
+  return sc;
+}
 
 /* ---------- filters ---------- */
 const chargerTypes = [...new Set(DATA.flatMap(s => s.conn.map(c => c.type)).filter(t => t && t !== "Unknown"))].sort();
 $("#ft").innerHTML += chargerTypes.map(t => `<option>${esc(t)}</option>`).join("");
 $("#banner").textContent = ACTIVE_CUSTOM
   ? `Custom CSV active: ${DATA.length} sites loaded from "${ACTIVE_CUSTOM.name}" in this browser. Use the dataset switcher in the menu or filters to switch back to the bundled ${BUNDLED_COUNT}-site dataset.`
-  : `Data note: ${DATA.length} sites from Open Charge Map, OpenStreetMap and the Telangana April 2024 list. Most sources do not report ` +
-    `charger type, power or vehicle brands ("Not reported"). Source statuses are not live; queues and booking are simulated placeholders.`;
+  : `Data note: ${DATA.length} real Hyderabad sites from Telangana govt list (Apr 2024), Nov 2026 live CPO API snapshot, Open Charge Map & OpenStreetMap. Most sources do not report ` +
+    `charger type, power or vehicle brands ("Not reported"). Source statuses are not live.`;
 
 if ($("#btn-map-reset")) $("#btn-map-reset").hidden = !ACTIVE_CUSTOM;
 if ($("#btn-map-sample")) $("#btn-map-sample").onclick = () => CustomDataset.downloadSample();
@@ -67,16 +81,13 @@ function statusModeNote(s) {
 $("#status-sim").addEventListener("change", e => {
   statusSimulation = e.target.checked;
   $("#status-sim-note").hidden = !statusSimulation;
+  if ($("#legend-speed")) $("#legend-speed").hidden = statusSimulation;
+  if ($("#legend-status")) $("#legend-status").hidden = !statusSimulation;
   if (selected) pick(selected); else render();
-  say(statusSimulation ? "Simulation mode enabled. Status values are simulated." : "Simulation mode disabled. Showing source-reported statuses.");
+  say(statusSimulation ? "Simulation mode enabled. Pins show simulated statuses." : "Simulation mode disabled. Pins show real reported charger speeds.");
 });
 
-$("#connector-sim").addEventListener("change", e => {
-  connectorSimulation = e.target.checked;
-  $("#connector-sim-note").hidden = !connectorSimulation;
-  if (selected) pick(selected); else render();
-  say(connectorSimulation ? "Illustrative connector examples enabled. They are synthetic and excluded from analysis." : "Illustrative connector examples disabled.");
-});
+// Illustrative connectors toggle removed; only Simulate status remains on the map page.
 
 function stationDisplayVehicles(s) {
   if (hasSourceConnectorDetails(s)) return s.veh;
@@ -182,10 +193,14 @@ function drawMap(list) {
   drawUser();
   list.forEach(s => {
     const on = selected === s.id, ring = RING[getCommunityStatus(s.id).key], status = displayStatus(s);
+    const fill = statusSimulation ? (STATUS_COLOUR[status] || STATUS_COLOUR.Unknown) : speedPinColor(s);
+    const tip = statusSimulation
+      ? `${esc(s.name)} · ${esc(status)} (simulated)`
+      : `${esc(s.name)} · ${s.kw ? s.kw + " kW" : "Power not reported"}`;
     L.circleMarker([s.lat, s.lon], {
       radius: on ? 10 : 6, weight: on ? 3 : ring ? 3.5 : 1.5, color: on ? "#ffb000" : ring || "#ffffff",
-      fillColor: STATUS_COLOUR[status] || STATUS_COLOUR.Unknown, fillOpacity: 1
-    }).bindTooltip(`${esc(s.name)} · ${esc(status)}${statusSimulation ? " (simulated)" : " (source-reported)"}`, { direction: "bottom", offset: [0, 14], opacity: 0.96, sticky: false }).on("click", () => pick(s.id)).addTo(layer);
+      fillColor: fill, fillOpacity: 1
+    }).bindTooltip(tip, { direction: "bottom", offset: [0, 14], opacity: 0.96, sticky: false }).on("click", () => pick(s.id)).addTo(layer);
   });
 }
 
@@ -215,8 +230,9 @@ function connectorSummary(s) {
 function render() {
   const f = filtered();
   if (user) f.sort((a, b) => distKm(a) - distKm(b));
+  else f.sort((a, b) => (stationRichness(b) - stationRichness(a)) || (b.kw - a.kw) || (b.connKnown - a.connKnown));
   const dataFilter = $("#ft").value || +$("#fk").value || $("#fv").value || $("#fd").value === "1";
-  $("#count").textContent = `${f.length} of ${DATA.length} stations · ${statusSimulation ? "SIMULATED statuses active" : "Source-reported statuses (not live)"}` +
+  $("#count").textContent = `${f.length} of ${DATA.length} stations · ${statusSimulation ? "SIMULATED statuses active" : "Pins colored by real reported power"}` +
     (dataFilter ? ` · this filter only searches the ${DATA.filter(x => x.known).length} stations that report charger data; the rest report none` : "");
   $("#list").innerHTML = f.slice(0, shown).map(s => {
     const status = displayStatus(s);
@@ -224,7 +240,7 @@ function render() {
     const simBadges =
       (statusSimulation ? `<span class="badge sim">SIMULATED STATUS</span>` : `<span class="meta-tag">Source-reported</span>`) +
       (specs.isSimDetails ? `<span class="badge sim">SIMULATED DETAILS</span>` : "") +
-      (s.isSubstation ? `<span class="badge grid" title="Co-located with a TSSPDCL electricity substation">⚡ Grid-ready · Substation</span>` : "");
+      (s.isSubstation ? `<span class="badge grid" title="Charging site hosted at an electricity substation (a proxy for grid access, not feeder-capacity data)">⚡ Substation-hosted</span>` : "");
     return `<button class="item" data-id="${esc(s.id)}">` +
       `<div class="item-name">${esc(s.name)}</div>` +
       `<div class="item-addr">${esc(s.address || "Address not reported")}</div>` +
@@ -237,8 +253,18 @@ function render() {
   const more = $("#more"); if (more) more.onclick = () => { shown += PAGE_SIZE; render(); };
   drawMap(f);
 }
-["#show-clusters", "#eps", "#show-mech", "#show-p2p"].forEach(i => $(i).addEventListener("input", () => { $("#eps-val").textContent = $("#eps").value; drawMap(filtered()); }));
-["#q", "#ft", "#fk", "#fv", "#fd"].forEach(i => $(i).addEventListener("input", () => { shown = PAGE_SIZE; render(); }));
+let _dbTimer = 0, _qTimer = 0;
+["#show-clusters", "#show-mech", "#show-p2p"].forEach(i => $(i).addEventListener("change", () => drawMap(filtered())));
+$("#eps").addEventListener("input", () => {
+  $("#eps-val").textContent = $("#eps").value;
+  clearTimeout(_dbTimer);
+  _dbTimer = setTimeout(() => drawMap(filtered()), 120);
+});
+$("#q").addEventListener("input", () => {
+  clearTimeout(_qTimer);
+  _qTimer = setTimeout(() => { shown = PAGE_SIZE; render(); }, 120);
+});
+["#ft", "#fk", "#fv", "#fd"].forEach(i => $(i).addEventListener("change", () => { shown = PAGE_SIZE; render(); }));
 
 /* ---------- station detail ---------- */
 function pick(id) {
@@ -288,9 +314,6 @@ function pick(id) {
     `<dt>Car brands</dt><dd>${brands}</dd></dl>` +
     `<h3 style="margin-top:16px">Community status</h3><p>${esc(getCommunityStatus(s.id).label)}</p>` +
     `<button class="btn alt" id="btn-report" style="margin:0 0 8px">Report current status</button>` +
-    `<h3 style="margin-top:16px">Queue <span class="pill warn">Simulated</span></h3>` +
-    `<div class="q"><div><b>${s.atNow}</b>at the station</div><div><b>${s.wait}</b>waiting</div><div><b>${s.bays}</b>bays${s.assumed ? " (assumed)" : ""}</div></div>` +
-    `<p><a class="btn" style="display:inline-block;text-decoration:none" href="booking.html?station=${encodeURIComponent(s.id)}">Preview booking (future feature)</a></p>` +
     `<h3>Data source</h3><p class="mut">${esc(s.sources)} · last verified: ${fmtDate(s.verified)}${s.url ? ` · <a href="${esc(s.url)}" target="_blank" rel="noopener">record</a>` : ""}</p>` +
     `<p class="note">Operational status is not a real-time feed. Live status requires operator integration or sufficiently verified community reports.</p>`;
 

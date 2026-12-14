@@ -13,9 +13,7 @@ const fmtDate = s => (s ? String(s).slice(0, 10) : "Not reported");
 const NAV = [
   { id: "stations", href: "index.html",    label: "Stations & map" },
   { id: "gap",      href: "gap.html",      label: "Dashboard · Gap view" },
-  { id: "book",     href: "booking.html",  label: "Book a slot", tag: "Preview" },
-  { id: "mine",     href: "bookings.html", label: "My bookings", badge: true },
-  { id: "reports",   href: "reports.html",  label: "Community reports" },
+  { id: "reports",  href: "reports.html",  label: "Community reports" },
   { id: "data",     href: "data.html",     label: "Data & sources" },
   { id: "region",   href: "region.html",   label: "Try your own data" }
 ];
@@ -151,6 +149,7 @@ const CustomDataset = {
     const iVer = col("last_verified", "verified", "updated_at", "date");
     const iUrl = col("record_url", "url", "link");
     const iZone = col("zone", "district", "rto");
+    const iCoord = col("coord_method", "coordinate_method", "gps_method");
     const iTypes = col("charger_types", "connector_type", "connector_types", "type", "connectors");
     const iKw = col("max_power_kw", "power_kw", "kw", "power");
     const iQty = col("connectors_reported", "connector_count", "qty", "quantity", "count");
@@ -192,6 +191,7 @@ const CustomDataset = {
         verified: get(iVer),
         url: get(iUrl),
         zone: get(iZone),
+        coordMethod: get(iCoord),
         conn
       });
     }
@@ -218,6 +218,38 @@ const CustomDataset = {
     a.download = "shakthinav_sample_template.csv";
     a.click();
     URL.revokeObjectURL(a.href);
+  },
+  loadAuditedDemo() {
+    // Illustrative post-audit CSV showing how completing the audit-queue fields lifts C >= 0.60 and unlocks Gap Verdicts.
+    const rows = [
+      { id: "AUD-01", name: "Charminar Bus Depot Fast Hub", lat: 17.3616, lon: 78.4747, operator: "TGREDCO", address: "Charminar Zone", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-06", url: "", zone: "South (TG12)", coordMethod: "GPS field audit", conn: [{ type: "Type 7 (LECCS)", kw: 3.3, qty: 6 }, { type: "CCS2", kw: 60, qty: 2 }] },
+      { id: "AUD-02", name: "Falaknuma 2W/3W Plaza", lat: 17.3315, lon: 78.4712, operator: "SUN Mobility", address: "Falaknuma Station Rd", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-06", url: "", zone: "South (TG12)", coordMethod: "GPS field audit", conn: [{ type: "Type 6 (LEVDC)", kw: 3.3, qty: 4 }] },
+      { id: "AUD-03", name: "Santoshnagar Substation EV Point", lat: 17.3472, lon: 78.5005, operator: "TSSPDCL", address: "Santoshnagar 132kV SS", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "South (TG12)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 60, qty: 2 }, { type: "Bharat AC-001", kw: 3.3, qty: 4 }] },
+      { id: "AUD-04", name: "Chandrayangutta E-Auto Bay", lat: 17.3185, lon: 78.4968, operator: "ETO Motors", address: "Chandrayangutta X Rd", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "South (TG12)", coordMethod: "GPS field audit", conn: [{ type: "Bharat AC-001", kw: 3.3, qty: 6 }] },
+      { id: "AUD-05", name: "Somajiguda Metro Fast Hub", lat: 17.4239, lon: 78.4580, operator: "Tata Power", address: "Raj Bhavan Rd", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-05", url: "", zone: "Central (TG9)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 120, qty: 4 }, { type: "Type 2 (AC)", kw: 22, qty: 4 }] },
+      { id: "AUD-06", name: "Banjara Hills Rd 12 Plaza", lat: 17.4140, lon: 78.4350, operator: "Fortum", address: "Road No 12 Banjara Hills", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-05", url: "", zone: "Central (TG9)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 60, qty: 4 }, { type: "Type 2 (AC)", kw: 7.4, qty: 4 }] },
+      { id: "AUD-07", name: "Jubilee Hills Checkpost Hub", lat: 17.4285, lon: 78.4125, operator: "Ather + Statiq", address: "Rd 36 Jubilee Hills", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-06", url: "", zone: "Central (TG9)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 60, qty: 2 }, { type: "Type 7 (LECCS)", kw: 3.0, qty: 6 }] },
+      { id: "AUD-08", name: "Punjagutta Central Mall", lat: 17.4268, lon: 78.4531, operator: "Joule Point", address: "Punjagutta X Rd", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-06", url: "", zone: "Central (TG9)", coordMethod: "GPS field audit", conn: [{ type: "Type 2 (AC)", kw: 22, qty: 6 }] },
+      { id: "AUD-09", name: "Khairatabad RTA Hub", lat: 17.4167, lon: 78.4580, operator: "TGREDCO", address: "Khairatabad RTA", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "Central (TG9)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 60, qty: 2 }, { type: "Type 2 (AC)", kw: 7.4, qty: 2 }] },
+      { id: "AUD-10", name: "Gachibowli Substation Fast Hub", lat: 17.4401, lon: 78.3489, operator: "Tata Power", address: "Near 132kV SS Gachibowli", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "West (TG13)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 120, qty: 4 }, { type: "Type 2 (AC)", kw: 22, qty: 4 }] },
+      { id: "AUD-11", name: "HITEC City Cyber Towers", lat: 17.4527, lon: 78.3803, operator: "Ather Grid", address: "Madhapur Main Rd", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "West (TG13)", coordMethod: "GPS field audit", conn: [{ type: "Type 7 (LECCS)", kw: 3.0, qty: 8 }, { type: "Type 2 (AC)", kw: 7.4, qty: 4 }] },
+      { id: "AUD-12", name: "Kondapur Sarath City Hub", lat: 17.4578, lon: 78.3640, operator: "Tata Power", address: "Whitefields Kondapur", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "West (TG13)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 60, qty: 4 }, { type: "Type 2 (AC)", kw: 22, qty: 4 }] },
+      { id: "AUD-13", name: "Tolichowki 7 Tombs Hub", lat: 17.3936, lon: 78.4001, operator: "TGREDCO", address: "Tolichowki Circle", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "West (TG13)", coordMethod: "GPS field audit", conn: [{ type: "Bharat AC-001", kw: 3.3, qty: 6 }] },
+      { id: "AUD-14", name: "Nanakramguda Financial Dist", lat: 17.4216, lon: 78.3389, operator: "Joule Point", address: "Financial District Rd 2", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "West (TG13)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 60, qty: 4 }] },
+      { id: "AUD-15", name: "Mehdipatnam Depot Charger", lat: 17.3922, lon: 78.4410, operator: "TSRTC", address: "Mehdipatnam Bus Depot", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "West (TG13)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 120, qty: 2 }, { type: "Type 6 (LEVDC)", kw: 3.3, qty: 4 }] }
+    ];
+    const saved = this.save({ name: "Audited Pilot Demo (C >= 0.60 Unlock · Illustrative)", uploadedAt: new Date().toISOString(), rows, skipped: 0 });
+    if (saved.ok) {
+      const id = this.getActiveId();
+      try {
+        localStorage.setItem("shakthinav.customEv." + id, JSON.stringify({
+          "South (TG12)": 9463,
+          "Central (TG9)": 18707,
+          "West (TG13)": 8257
+        }));
+      } catch (e) {}
+    }
+    return saved;
   }
 };
 

@@ -1,0 +1,25 @@
+/* Calm Blue theme — forced light palette across all ShakthiNav pages. */
+:root {
+  color-scheme: light;
+  --blue-light: #90D5FF;
+  --blue-bright: #57B9FF;
+  --blue-mid: #77B1D4;
+  --blue-deep: #517891;
+
+  --bg:        #f3f9fd;
+  --surface:   #ffffff;
+  --text:      #172b38;
+  --muted:     #506777;
+  --border:    #c8dce9;
+  --accent:    var(--blue-deep);
+  --on-accent: #ffffff;
+  --side:      #dff2ff;
+  --side-text: #17384c;
+  --ok:        #14794f;
+  --bad:       #b3261e;
+  --warn:      #805500;
+  --warn-bg:   #fff4dc;
+  --focus:     #277da9;
+  --bar:       var(--blue-bright);
+  --bar-track: #e2f1fa;
+}
