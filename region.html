@@ -70,7 +70,7 @@
 <!-- TAB 3: SITE OPTIMIZER (MCLP) -->
 <div id="r-tab-optimizer" role="tabpanel" aria-labelledby="r-btn-optimizer" hidden>
 <section class="card" id="rmclp-card">
-<h2 style="margin-top:0">Greedy Site-Placement Optimizer <span class="badge mode-real">ANY-REGION MCLP</span></h2>
+<h2 style="margin-top:0">Site Placement Optimizer <span class="badge mode-real">MCLP</span></h2>
 <p class="cap">Capacity-aware Maximum Coverage Location Problem constrained to your dataset's active urban footprint (infill within 1.6 km of existing urban corridors, preventing water/forest placements), with minimum hub spacing (0.8·R).</p>
 <div class="opt-controls">
 <label>New sites (N) <input type="number" id="rm-n" value="5" min="1" max="15"></label>
@@ -95,7 +95,7 @@
 <script src="vendor/mini-leaflet.js"></script>
 <script src="js/data.js"></script>
 <script src="js/zones.js"></script>
-<script src="js/common.js"></script>
+<script src="js/bundled.js?v=18"></script><script src="js/common.js"></script>
 <script src="js/analysis.js"></script>
 <script src="data/telangana_state.js"></script>
 <script>
@@ -114,7 +114,7 @@ function coordScore(m){
   return 0.2;
 }
 var el=function(i){return document.getElementById(i)},num=function(i){return +el(i).value};
-var KEY="shakthinav.customEv."+CustomDataset.getActiveId(),EV={},map=null,layer=null,mclpLayer=null,rows=[],lastChosen=[],synth=false,mclpRan=false;
+var KEY="shakthinav.customEv.v2."+CustomDataset.getActiveId(),EV={},map=null,layer=null,mclpLayer=null,rows=[],lastChosen=[],synth=false,mclpRan=false;
 try{EV=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 var S=DATA.map(function(s){
   var k=s.conn||[];
@@ -132,15 +132,22 @@ ZN.forEach(function(z){
   if(vals.length)EV[z]=Math.max.apply(null,vals);
 });
 function title(){el("mode").textContent="DATASET: "+ACTIVE_CUSTOM.name+(synth?" · SYNTHETIC EV SAMPLE":"")}title();
+if(ACTIVE_CUSTOM.bundled){
+  document.querySelector("h1").textContent="Dashboard · "+ACTIVE_CUSTOM.name;
+  document.querySelector(".lede").innerHTML="Same confidence-gated gap scoring, demand sizing, and capacity-aware MCLP optimizer, applied to the built-in "+esc(ACTIVE_CUSTOM.name)+" dataset. Switch datasets anytime from the menu.";
+  var nn=document.createElement("p");nn.className="note";nn.textContent=ACTIVE_CUSTOM.note||"";el("r-kpis").parentNode.insertBefore(nn,el("r-kpis"));
+}
 el("evbox").innerHTML=ZN.map(function(z){return '<label style="display:inline-block;margin:2px 10px 2px 0">'+esc(z)+' <input type="number" min="0" data-z="'+esc(z)+'" value="'+(EV[z]||"")+'" style="width:92px"></label>'}).join("");
 function save(){try{localStorage.setItem(KEY,JSON.stringify(EV))}catch(e){}}
 
 function hbars(items,avg){
   var m=Math.max.apply(null,items.map(function(i){return i.value}).concat([avg||0,1]))*1.05;
   return '<div class="hb">'+items.map(function(i){
-    return '<div class="hb-r"><span class="hb-l" title="'+esc(i.label)+'">'+esc(i.label.slice(0,11))+'</span><div class="hb-t"><i style="width:'+Math.max(2,i.value/m*100)+'%;background:'+i.color+'"></i>'+(avg!=null?'<u style="left:'+(avg/m*100)+'%"></u>':'')+'</div><b>'+i.text+'</b></div>';
+    return '<div class="hb-r"><span class="hb-l" title="'+esc(i.label)+'">'+esc(i.label.length>18?i.label.slice(0,17)+"…":i.label)+'</span><div class="hb-t"><i style="width:'+Math.max(2,i.value/m*100)+'%;background:'+i.color+'"></i>'+(avg!=null?'<u style="left:'+(avg/m*100)+'%"></u>':'')+'</div><b>'+i.text+'</b></div>';
   }).join("")+'</div>'+(avg!=null?'<p class="hb-note"><u></u> average across zones</p>':'');
 }
+var SHORT_STATE={"Uttar Pradesh":"UP","Maharashtra":"Maharashtra","Karnataka":"Karnataka","Tamil Nadu":"Tamil Nadu","Madhya Pradesh":"MP","Rajasthan":"Rajasthan","Bihar":"Bihar","Odisha":"Odisha","West Bengal":"W. Bengal","Kerala":"Kerala","Telangana":"Telangana","Gujarat":"Gujarat","NCT of Delhi":"Delhi","Andhra Pradesh":"Andhra","Assam":"Assam","Chhattisgarh":"Chhattisgarh","Punjab":"Punjab","Jharkhand":"Jharkhand","Haryana":"Haryana","Uttarakhand":"Uttarakhand","Jammu & Kashmir":"J&K","Himachal Pradesh":"Himachal","Arunachal Pradesh":"Arunachal","Andaman & Nicobar Islands":"A&N Islands","Dadra and Nagar Haveli and Daman and Diu":"DNH & DD"};
+function shortZone(z,max){var s=SHORT_STATE[z]||z;return s.length>max?s.slice(0,max-1)+"…":s;}
 function groupedCols(groups,legend){
   var W=470,H=250,L=46,T=18,B=34,R=8;
   var vmax=Math.max.apply(null,groups.reduce(function(a,g){return a.concat(g.bars.map(function(b){return b.v}))},[1]))*1.12;
@@ -154,7 +161,7 @@ function groupedCols(groups,legend){
       var x=x0+bi*bw,y=Y(b.v);
       out+='<rect x="'+x+'" y="'+y+'" width="'+(bw-2)+'" height="'+(H-B-y)+'" fill="'+b.color+'" rx="2"/>';
     });
-    out+='<text x="'+(L+gi*gw+gw/2)+'" y="'+(H-12)+'" class="gx" text-anchor="middle">'+esc(g.label.slice(0,10))+'</text>';
+    out+='<text x="'+(L+gi*gw+gw/2)+'" y="'+(H-12)+'" class="gx" text-anchor="middle">'+esc(shortZone(g.label,12))+'</text>';
   });
   var leg=legend.map(function(l){return '<span><i style="background:'+l.color+'"></i>'+esc(l.label)+'</span>'}).join("");
   return '<div class="col-legend">'+leg+'</div><svg viewBox="0 0 '+W+' '+H+'" class="col-svg" role="img">'+out+'</svg>';
@@ -193,7 +200,7 @@ function render(){
   var totEv=rows.reduce(function(a,x){return a+(x.e||0)},0);
   var overallC=mean(rows.map(function(x){return x.C}));
   el("r-kpis").innerHTML=[
-    [fmt(S.length),"uploaded station locations",""],
+    [fmt(S.length),ACTIVE_CUSTOM.bundled?"station locations":"uploaded station locations",""],
     [hasEv?fmt(totEv):"Not set",hasEv?"EVs entered across zones":"enter EV counts below",""],
     [overallC.toFixed(2),"data confidence C (needs ≥ 0.60)",overallC>=0.6?"":" kpi-bad"],
     [ok+" of "+rows.length,"zones cleared for gap verdicts",""]
@@ -211,7 +218,7 @@ function render(){
   el("r-conf-panel").innerHTML='<div class="conf-row">'+ring+'<div class="conf-parts-col">'+parts+'</div></div>'+(overallC>=0.6?'':'<p class="verdict bad">Below 0.60: gap verdicts suppressed until metadata/freshness/coords improve.</p>');
 
   // Bar chart (EVs per station if EVs entered, else Stations by zone)
-  var topRows=rows.slice(0,8);
+  var topRows=rows.slice(0,12);
   if(hasEv){
     var avgEvps=totEv/Math.max(1,S.length);
     el("r-bar-title").textContent="EVs per station, by zone";
@@ -246,7 +253,7 @@ function render(){
     var xMax=Math.max.apply(null,evRows.map(function(r){return r.n}).concat([mx*1.6,1]))*1.12;
     var yMax=Math.max.apply(null,evRows.map(function(r){return r.e}).concat([my*1.6,1]))*1.12;
     var X=function(v){return L+v/xMax*(W-L-R2)},Y=function(v){return H-B-v/yMax*(H-T-B)};
-    var dots=evRows.map(function(r){return '<g><circle cx="'+X(r.n)+'" cy="'+Y(r.e)+'" r="7" class="qd"/><text x="'+(X(r.n)+10)+'" y="'+(Y(r.e)+4)+'" class="ql">'+esc(r.z.slice(0,12))+'</text></g>'}).join("");
+    var dots=evRows.map(function(r){return '<g><circle cx="'+X(r.n)+'" cy="'+Y(r.e)+'" r="7" class="qd"/><text x="'+(X(r.n)+10)+'" y="'+(Y(r.e)+4)+'" class="ql">'+esc(shortZone(r.z,14))+'</text></g>'}).join("");
     el("r-quad-chart").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" class="quad-svg" role="img"><rect x="'+L+'" y="'+T+'" width="'+(X(mx)-L)+'" height="'+(Y(my)-T)+'" class="qa"/><rect x="'+X(mx)+'" y="'+Y(my)+'" width="'+(W-R2-X(mx))+'" height="'+(H-B-Y(my))+'" class="qb"/><line x1="'+X(mx)+'" x2="'+X(mx)+'" y1="'+T+'" y2="'+(H-B)+'" class="qline"/><line x1="'+L+'" x2="'+(W-R2)+'" y1="'+Y(my)+'" y2="'+Y(my)+'" class="qline"/><line x1="'+L+'" x2="'+(W-R2)+'" y1="'+(H-B)+'" y2="'+(H-B)+'" class="qaxis"/><line x1="'+L+'" x2="'+L+'" y1="'+T+'" y2="'+(H-B)+'" class="qaxis"/>'+dots+'<text x="'+((L+W-R2)/2)+'" y="'+(H-8)+'" class="qax" text-anchor="middle">Mapped stations</text><text x="13" y="'+((T+H-B)/2)+'" class="qax" text-anchor="middle" transform="rotate(-90 13 '+((T+H-B)/2)+')">EVs entered</text></svg>';
   }else{
     el("r-ch-req").innerHTML='<p class="note">Enter EV counts on Tab 1 to compute 3-year Low/Base/High connector requirements.</p>';
@@ -261,6 +268,17 @@ function runRegionMclp(){
   var minLa=Math.min.apply(null,S.map(function(s){return s.la})),maxLa=Math.max.apply(null,S.map(function(s){return s.la}));
   var minLo=Math.min.apply(null,S.map(function(s){return s.lo})),maxLo=Math.max.apply(null,S.map(function(s){return s.lo}));
   var span=Math.max(maxLa-minLa,maxLo-minLo,0.04),step=Math.max(0.008,Math.min(0.014,span/28)),cands=[];
+  var WIN=null,winNote="";
+  if(span>1.2){
+    // National-scale file: a 1.5 km grid over the whole country is neither useful nor feasible, so optimise the densest metro window.
+    var cnt={},bk="",bn=0;
+    S.forEach(function(s){var k=Math.floor(s.la/0.5)+","+Math.floor(s.lo/0.5);cnt[k]=(cnt[k]||0)+1;if(cnt[k]>bn){bn=cnt[k];bk=k}});
+    var cl=0,co=0,cn=0;S.forEach(function(s){if(Math.floor(s.la/0.5)+","+Math.floor(s.lo/0.5)===bk){cl+=s.la;co+=s.lo;cn++}});
+    cl/=cn;co/=cn;minLa=cl-0.22;maxLa=cl+0.22;minLo=co-0.22;maxLo=co+0.22;span=0.44;step=0.014;
+    WIN=[];for(var q=0;q<S.length;q++){if(Math.abs(S[q].la-cl)<=0.45&&Math.abs(S[q].lo-co)<=0.45)WIN.push(q)}
+    winNote=" National file: optimised the densest metro window ("+cl.toFixed(2)+"°N, "+co.toFixed(2)+"°E, "+WIN.length+" sites). Pick a city dataset for a citywide run.";
+  }
+  if(!WIN){WIN=[];for(var q2=0;q2<S.length;q2++)WIN.push(q2)}
   var wByZ={}; rows.forEach(function(x){wByZ[x.z]=x.evps!=null?x.evps:1});
   var stCap=S.map(function(s){return Math.max(0.5,s.usable||0.5)*(s.kw>=50?2.5:s.kw>=22?1.5:1.0)});
   var denseUrban=S.length>=25;
@@ -270,7 +288,8 @@ function runRegionMclp(){
   for(var la=minLa;la<=maxLa;la+=step){
     for(var lo=minLo;lo<=maxLo;lo+=step){
       var near=1e9,nearZ="Unassigned",locSup=0,nbr=0,qMask=0;
-      for(var i=0;i<S.length;i++){
+      for(var ii=0;ii<WIN.length;ii++){
+        var i=WIN[ii];
         var dLa=S[i].la-la,dLo=S[i].lo-lo,aLa=Math.abs(dLa),aLo=Math.abs(dLo);
         if(aLa>0.10&&aLo>0.10&&near<10)continue;
         var d=haversineKm(la,lo,S[i].la,S[i].lo);
@@ -302,7 +321,7 @@ function runRegionMclp(){
   lastChosen=chosen;
   var covW=chosen.reduce(function(a,b){return a+b.wGain},0);
   el("rm-sum").innerHTML=chosen.length
-    ? "<b>Result:</b> Capacity-aware MCLP placed <b>"+chosen.length+"</b> hub(s) (min spacing "+minSp.toFixed(1)+" km) covering <b>"+((covW/totW)*100).toFixed(1)+"%</b> of unmet demand ("+cands.length+" cells) at R = "+R+" km."
+    ? "<b>Result:</b> Capacity-aware MCLP placed <b>"+chosen.length+"</b> hub(s) (min spacing "+minSp.toFixed(1)+" km) covering <b>"+((covW/totW)*100).toFixed(1)+"%</b> of unmet demand ("+cands.length+" cells) at R = "+R+" km."+winNote
     : "No underserved cells found at R = "+R+" km; try adjusting coverage radius.";
   el("rm-tbl").innerHTML="<tr><th>Rank</th><th>Nearest Zone</th><th>Coordinates</th><th class='num'>Nearest Existing</th><th class='num'>Cells Covered</th></tr>"+
     (chosen.length?chosen.map(function(x){
@@ -327,17 +346,18 @@ function runRegionMclp(){
   if(typeof L!=="undefined"&&el("rmap")){
     if(!map){
       map=L.map("rmap");
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap contributors"}).addTo(map);
+      L.tileLayer("https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&gl=IN&hl=en",{maxZoom:19,attribution:"© Google Maps (India)"}).addTo(map);
       layer=L.layerGroup().addTo(map);
       mclpLayer=L.layerGroup().addTo(map);
-      S.forEach(function(s){L.circleMarker([s.la,s.lo],{radius:3.5,color:"#ffffff",weight:1,fillColor:"#6b7f8f",fillOpacity:0.85,interactive:false}).addTo(layer)});
+      if(S.length>1500){layer.addLayer(L.pointLayer(S.map(function(s){return{lat:s.la,lon:s.lo,r:3.5,w:1,fill:"#6b7f8f",stroke:"#ffffff"}})))}   // one canvas for thousands of pins
+      else S.forEach(function(s){L.circleMarker([s.la,s.lo],{radius:3.5,color:"#ffffff",weight:1,fillColor:"#6b7f8f",fillOpacity:0.85,interactive:false}).addTo(layer)});
     }
     mclpLayer.clearLayers();
     chosen.forEach(function(x){
       L.circle([x.la,x.lo],{radius:R*1000,color:"#d9822b",weight:1.5,dashArray:"5 4",fillColor:"#f0a03c",fillOpacity:0.13,interactive:false}).addTo(mclpLayer);
       L.circleMarker([x.la,x.lo],{radius:11,color:"#ffffff",weight:2,fillColor:"#d9822b",fillOpacity:1}).bindTooltip("#"+x.rank,{permanent:true,direction:"center",opacity:1}).addTo(mclpLayer);
     });
-    var b=L.latLngBounds(S.map(function(s){return [s.la,s.lo]}));
+    var b=(winNote&&chosen.length)?L.latLngBounds(S.filter(function(s,ix){return WIN.indexOf(ix)>=0}).map(function(s){return [s.la,s.lo]})):L.latLngBounds(S.map(function(s){return [s.la,s.lo]}));   // national file: zoom to the optimised metro window
     map.invalidateSize();
     if(b.isValid())map.fitBounds(b.pad(0.08),{maxZoom:13,animate:false});
   }

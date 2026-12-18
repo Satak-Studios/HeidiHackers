@@ -17,12 +17,24 @@ function haversineKm(la1, lo1, la2, lo2) {
 function runDbscan(pts, epsKm, minPts = 4) {
   const n = pts.length, labels = new Array(n).fill(undefined);
   const dLat = epsKm / 110.574;
+  // Uniform grid index (cell = eps in latitude): each neighbour query touches ~9 cells instead of all n points,
+  // so 10,000 stations cluster in milliseconds. The result is identical to the full scan.
+  const cellLat = Math.max(dLat, 1e-6), cellLon = Math.max(epsKm / 111.320, 1e-6) * 3, grid = new Map();
+  const keyOf = (la, lo) => Math.floor(la / cellLat) + "," + Math.floor(lo / cellLon);
+  for (let j = 0; j < n; j++) { const k = keyOf(pts[j].lat, pts[j].lon); (grid.get(k) || grid.set(k, []).get(k)).push(j); }
   const near = i => {
     const out = [], la = pts[i].lat, lo = pts[i].lon;
     const dLon = epsKm / (111.320 * Math.max(0.1, Math.cos(la * Math.PI / 180)));
-    for (let j = 0; j < n; j++) {
-      if (Math.abs(pts[j].lat - la) <= dLat && Math.abs(pts[j].lon - lo) <= dLon && haversineKm(la, lo, pts[j].lat, pts[j].lon) <= epsKm) out.push(j);
+    const r0 = Math.floor((la - dLat) / cellLat), r1 = Math.floor((la + dLat) / cellLat);
+    const c0 = Math.floor((lo - dLon) / cellLon), c1 = Math.floor((lo + dLon) / cellLon);
+    for (let a = r0; a <= r1; a++) for (let b = c0; b <= c1; b++) {
+      const cell = grid.get(a + "," + b); if (!cell) continue;
+      for (let q = 0; q < cell.length; q++) {
+        const j = cell[q];
+        if (Math.abs(pts[j].lat - la) <= dLat && Math.abs(pts[j].lon - lo) <= dLon && haversineKm(la, lo, pts[j].lat, pts[j].lon) <= epsKm) out.push(j);
+      }
     }
+    out.sort((x, y) => x - y);
     return out;
   };
   let clusters = 0;
@@ -240,25 +252,27 @@ function fitDampedTrend(series, horizonMonths = 12) {
 // 4W (LMV) -> 45% DC Fast CCS2 (60–120 kW) + 55% AC Type 2 Destination (7.4–22 kW)
 // Heavy / Goods (HDV/LGV) -> 100% DC Fast CCS2 (60–240 kW)
 function fleetChargerMix(z, baysPerHub = 6) {
+  const simple = typeof ChargerLabels !== "undefined" && ChargerLabels.isSimple();
   const w2 = z.w2 || 0, w3 = z.w3 || 0, w4 = z.w4 || 0, hdv = z.hdv || 0;
   const tot = w2 + w3 + w4 + hdv;
   if (!tot) {
     return { s2w: 0.5, s3w: 0.1, s4w: 0.35, shdv: 0.05, dcShare: 0.21, ac2Share: 0.19, lightShare: 0.60,
-      archetype: "Balanced Mixed Hub", baySplit: "1× CCS2 + 1× Type 2 + 4× 2W/3W LECCS" };
+      archetype: "Balanced Mixed Hub",
+      baySplit: simple ? "1× Fast Car + 1× Standard Car + 4× 2W/3W Plug" : "1× CCS2 + 1× Type 2 + 4× 2W/3W LECCS" };
   }
   const s2w = w2 / tot, s3w = w3 / tot, s4w = w4 / tot, shdv = hdv / tot;
   const dcShare = 0.45 * s4w + shdv;
   const ac2Share = 0.55 * s4w;
   const lightShare = s2w + s3w;
-  let archetype = "Mixed Urban Hub (LECCS + Type 2 + CCS2)";
+  let archetype = simple ? "Mixed Urban Hub (2W/3W + Standard + Fast Car)" : "Mixed Urban Hub (LECCS + Type 2 + CCS2)";
   if (lightShare >= 0.85) archetype = "2W/3W micro-hub (light-EV chargers)";
-  else if (s4w + shdv >= 0.30) archetype = "4W Fast + Dest Hub (CCS2 60–120 kW + Type 2)";
+  else if (s4w + shdv >= 0.30) archetype = simple ? "4W Fast + Standard Car Hub" : "4W Fast + Dest Hub (CCS2 60–120 kW + Type 2)";
   const nDc = Math.max(dcShare >= 0.12 ? 1 : 0, Math.round(baysPerHub * dcShare));
   const nAc = Math.max(ac2Share >= 0.12 ? 1 : 0, Math.round(baysPerHub * ac2Share));
   const nLight = Math.max(1, baysPerHub - nDc - nAc);
   const parts = [];
-  if (nDc > 0) parts.push(`${nDc}× CCS2 (60 kW)`);
-  if (nAc > 0) parts.push(`${nAc}× Type 2 (7.4–22 kW)`);
-  if (nLight > 0) parts.push(`${nLight}× 2W/3W LECCS/AC`);
+  if (nDc > 0) parts.push(simple ? `${nDc}× Fast Car (60 kW)` : `${nDc}× CCS2 (60 kW)`);
+  if (nAc > 0) parts.push(simple ? `${nAc}× Standard Car (7.4–22 kW)` : `${nAc}× Type 2 (7.4–22 kW)`);
+  if (nLight > 0) parts.push(simple ? `${nLight}× 2W/3W Plug` : `${nLight}× 2W/3W LECCS/AC`);
   return { s2w, s3w, s4w, shdv, dcShare, ac2Share, lightShare, archetype, baySplit: parts.join(" + ") };
 }

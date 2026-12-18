@@ -24,8 +24,28 @@ function stationRichness(s) {
 
 /* ---------- filters ---------- */
 const chargerTypes = [...new Set(DATA.flatMap(s => s.conn.map(c => c.type)).filter(t => t && t !== "Unknown"))].sort();
-$("#ft").innerHTML += chargerTypes.map(t => `<option>${esc(t)}</option>`).join("");
-$("#banner").textContent = ACTIVE_CUSTOM
+function populateChargerFilter() {
+  const prev = $("#ft").value;
+  $("#ft").innerHTML = `<option value="">Any</option>` +
+    chargerTypes.map(t => `<option value="${esc(t)}">${esc(ChargerLabels.format(t))}</option>`).join("");
+  $("#ft").value = prev;
+}
+populateChargerFilter();
+if (ACTIVE_CUSTOM && $("#fz-wrap")) {
+  const zCounts = {};
+  DATA.forEach(s => { const z = (s.zone || "").trim(); if (z && z !== "Unknown") zCounts[z] = (zCounts[z] || 0) + 1; });
+  const zNames = Object.keys(zCounts).sort((a, b) => a.localeCompare(b));
+  if (zNames.length > 1) {
+    const isIndia = ACTIVE_CUSTOM.id === "india";
+    $("#fz-label").textContent = isIndia ? "State / UT" : "Zone / District";
+    $("#fz").innerHTML = `<option value="">${isIndia ? "All states & UTs" : "All zones"} (${fmtInt(DATA.length)})</option>` +
+      zNames.map(z => `<option value="${esc(z)}">${esc(z)} (${fmtInt(zCounts[z])})</option>`).join("");
+    $("#fz-wrap").hidden = false;
+  }
+}
+$("#banner").textContent = ACTIVE_CUSTOM && ACTIVE_CUSTOM.bundled
+  ? `Built-in dataset: ${DATA.length} sites from "${ACTIVE_CUSTOM.name}" (CPO API snapshot, Nov 2026, merged with open sources). Source statuses are not live. ${ACTIVE_CUSTOM.note || ""}`
+  : ACTIVE_CUSTOM
   ? `Custom CSV active: ${DATA.length} sites loaded from "${ACTIVE_CUSTOM.name}" in this browser. Use the dataset switcher in the menu or filters to switch back to the bundled ${BUNDLED_COUNT}-site dataset.`
   : `Data note: ${DATA.length} real Hyderabad sites from Telangana govt list (Apr 2024), Nov 2026 live CPO API snapshot, Open Charge Map & OpenStreetMap. Most sources do not report ` +
     `charger type, power or vehicle brands ("Not reported"). Source statuses are not live.`;
@@ -94,14 +114,16 @@ function stationDisplayVehicles(s) {
   return connectorSimulation ? inferStationVehicles(illustrativeConnectors(s)) : [];
 }
 function filtered() {
-  const q = $("#q").value.toLowerCase(), t = $("#ft").value, k = +$("#fk").value, v = $("#fv").value, d = $("#fd").value;
+  const q = $("#q").value.toLowerCase(), z = $("#fz") ? $("#fz").value : "", t = $("#ft").value, k = +$("#fk").value, v = $("#fv").value, d = $("#fd").value;
+  const nearOnly = $("#only-near").checked && user, rKm = nearOnly ? radiusKm() : 0;
   return DATA.filter(s =>
-    (!q || (s.name + " " + s.operator + " " + s.address).toLowerCase().includes(q)) &&
+    (!q || (s.name + " " + s.operator + " " + s.address + " " + (s.zone || "")).toLowerCase().includes(q)) &&
+    (!z || (s.zone || "").trim() === z) &&
     (!t || s.conn.some(c => c.type === t)) &&
     (!k || s.kw >= k) &&
     (!v || stationDisplayVehicles(s).includes(v)) &&
     (!d || (d === "substation" ? s.isSubstation : s.known)) &&
-    (!($("#only-near").checked && user) || distKm(s) <= radiusKm()));
+    (!nearOnly || distKm(s) <= rKm));
 }
 
 /* ---------- your location, nearest charger ---------- */
@@ -149,7 +171,7 @@ if (ACTIVE_CUSTOM && DATA.length) {
   const fit = () => { map.invalidateSize(); if (bounds.isValid()) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14, animate: false }); };
   fit(); window.addEventListener("load", fit);
 }
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map);
+L.tileLayer("https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&gl=IN&hl=en", { maxZoom: 19, attribution: "© Google Maps (India)" }).addTo(map);
 map.whenReady(() => setTimeout(() => map.invalidateSize(), 150));
 window.addEventListener("resize", () => map.invalidateSize());
 const layer = L.layerGroup().addTo(map);
@@ -162,13 +184,15 @@ function drawClusters() {
   if (!$("#show-clusters").checked) { $("#cluster-note").textContent = ""; return; }
   const eps = +$("#eps").value, res = runDbscan(DATA, eps);
   $("#cluster-note").textContent = `${res.clusters} clusters and ${res.noise} isolated chargers at ε = ${eps} km. Dashed circles are clusters, grey dotted rings are isolated chargers.`;
+  const groups = Array.from({ length: res.clusters }, () => []);
+  DATA.forEach((s, i) => { if (res.labels[i] >= 0) groups[res.labels[i]].push(s); });
   for (let c = 0; c < res.clusters; c++) {
-    const m = DATA.filter((s, i) => res.labels[i] === c);
+    const m = groups[c];
     const la = m.reduce((a, s) => a + s.lat, 0) / m.length, lo = m.reduce((a, s) => a + s.lon, 0) / m.length;
     L.circle([la, lo], { radius: (Math.max(...m.map(s => haversineKm(la, lo, s.lat, s.lon))) + 0.2) * 1000,
       color: CLUSTER_COLOURS[c % CLUSTER_COLOURS.length], weight: 2.5, dashArray: "7 5", fillOpacity: 0.18, interactive: false }).addTo(layer);
   }
-  DATA.forEach((s, i) => { if (res.labels[i] === -1) L.circleMarker([s.lat, s.lon], { radius: 11, color: "#1e293b", weight: 2.2, dashArray: "3 3", fill: false, interactive: false }).addTo(layer); });
+  if (res.noise <= 800) DATA.forEach((s, i) => { if (res.labels[i] === -1) L.circleMarker([s.lat, s.lon], { radius: 11, color: "#1e293b", weight: 2.2, dashArray: "3 3", fill: false, interactive: false }).addTo(layer); });
 }
 
 function drawExamples() {
@@ -191,6 +215,17 @@ function drawMap(list) {
   drawClusters();
   drawExamples();
   drawUser();
+  if (list.length > 1500) {
+    // Large datasets (e.g. the 10,000-site India file): draw all pins on one canvas instead of one SVG node each.
+    const reported = new Set(reports.map(r => r.stationId));
+    layer.addLayer(L.pointLayer(list.map(s => {
+      const on = selected === s.id, ring = reported.has(s.id) ? RING[getCommunityStatus(s.id).key] : null, status = displayStatus(s);
+      return { id: s.id, lat: s.lat, lon: s.lon, r: on ? 10 : 5, w: on ? 3 : ring ? 3 : 1.2, stroke: on ? "#ffb000" : ring || "#ffffff",
+        fill: statusSimulation ? (STATUS_COLOUR[status] || STATUS_COLOUR.Unknown) : speedPinColor(s),
+        tip: statusSimulation ? `${esc(s.name)} · ${esc(status)} (simulated)` : `${esc(s.name)} · ${s.kw ? s.kw + " kW" : "Power not reported"}` };
+    }), { onClick: it => pick(it.id) }));
+    return;
+  }
   list.forEach(s => {
     const on = selected === s.id, ring = RING[getCommunityStatus(s.id).key], status = displayStatus(s);
     const fill = statusSimulation ? (STATUS_COLOUR[status] || STATUS_COLOUR.Unknown) : speedPinColor(s);
@@ -210,7 +245,7 @@ function connectorSummary(s) {
   const hasReal = hasSourceConnectorDetails(s);
   if (hasReal) {
     const power = s.kw ? `<b>${s.kw} kW</b> max` : `<span class="spec-muted">Power not reported</span>`;
-    const types = realTypes.length ? esc(realTypes.join(", ")) : (s.connKnown ? `${s.connKnown} connector${s.connKnown === 1 ? "" : "s"}` : `<span class="spec-muted">Connector type not reported</span>`);
+    const types = realTypes.length ? realTypes.map(t => ChargerLabels.html(t, s.kw)).join(", ") : (s.connKnown ? `${s.connKnown} connector${s.connKnown === 1 ? "" : "s"}` : `<span class="spec-muted">Connector type not reported</span>`);
     const vehs = inferStationVehicles(s.conn);
     const vehHtml = vehs.length ? `<span class="spec-sep">|</span><span class="veh-chip" title="Inferred from connector standard">${esc(vehs.join(", "))}</span>` : "";
     return { html: `${power}<span class="spec-sep">|</span><span>${types}</span>${vehHtml}`, isSimDetails: false };
@@ -218,10 +253,10 @@ function connectorSummary(s) {
   if (connectorSimulation) {
     const demo = illustrativeConnectors(s);
     const maxKw = Math.max(...demo.map(c => c.kw));
-    const types = [...new Set(demo.map(c => c.type))].join(", ");
+    const types = [...new Set(demo.map(c => c.type))].map(t => ChargerLabels.html(t, maxKw)).join(", ");
     const vehs = inferStationVehicles(demo);
     const vehHtml = vehs.length ? `<span class="spec-sep">|</span><span class="spec-sim">${esc(vehs.join(", "))} (inferred)</span>` : "";
-    return { html: `<span class="spec-sim">${maxKw} kW max (est.)</span><span class="spec-sep">|</span><span class="spec-sim">${esc(types)}</span>${vehHtml}`, isSimDetails: true };
+    return { html: `<span class="spec-sim">${maxKw} kW max (est.)</span><span class="spec-sep">|</span><span class="spec-sim">${types}</span>${vehHtml}`, isSimDetails: true };
   }
   return { html: `<span class="spec-muted">Power not reported</span><span class="spec-sep">|</span><span class="spec-muted">Connectors not reported</span>`, isSimDetails: false };
 }
@@ -265,6 +300,15 @@ $("#q").addEventListener("input", () => {
   _qTimer = setTimeout(() => { shown = PAGE_SIZE; render(); }, 120);
 });
 ["#ft", "#fk", "#fv", "#fd"].forEach(i => $(i).addEventListener("change", () => { shown = PAGE_SIZE; render(); }));
+if ($("#fz")) $("#fz").addEventListener("change", () => {
+  shown = PAGE_SIZE;
+  render();
+  const pts = filtered();
+  if (pts.length) {
+    const b = L.latLngBounds(pts.map(s => [s.lat, s.lon]));
+    if (b.isValid()) map.fitBounds(b, { padding: [30, 30], maxZoom: 12, animate: false });
+  }
+});
 
 /* ---------- station detail ---------- */
 function pick(id) {
@@ -279,16 +323,16 @@ function pick(id) {
     ? `<div class="scroll"><table><tr><th>Type</th><th>Power</th><th>Speed</th><th>Vehicle type (inferred)</th><th class="num">Count</th></tr>` +
       s.conn.map(c => {
         const cv = inferConnectorVehicles(c.type, c.kw);
-        return `<tr><td>${esc(c.type || "Unknown")}</td><td>${c.kw ? c.kw + " kW" : "Not reported"}</td><td>${speedClass(c.kw)}</td><td>${cv.length ? esc(cv.join(", ")) : '<span class="mut">Not reported</span>'}</td><td class="num">${c.qty || "Not reported"}</td></tr>`;
+        return `<tr><td>${ChargerLabels.html(c.type || "Unknown", c.kw)}</td><td>${c.kw ? c.kw + " kW" : "Not reported"}</td><td>${speedClass(c.kw)}</td><td>${cv.length ? esc(cv.join(", ")) : '<span class="mut">Not reported</span>'}</td><td class="num">${c.qty || "Not reported"}</td></tr>`;
       }).join("") + `</table></div>`
     : `<p class="mut">Charger type, power and count are not reported by the source.</p>`;
   const demoRows = connectorSimulation && !sourceHasDetails ? illustrativeConnectors(s) : [];
   const demoChargers = demoRows.length
-    ? `<div class="sim-callout"><b>ILLUSTRATIVE SYNTHETIC DATA — NOT VERIFIED</b><br>These example connector specifications are generated only to demonstrate the interface. They are not claims about this station and are excluded from all calculations.</div>` +
+    ? `<div class="sim-callout"><b>DEMO DATA (NOT VERIFIED)</b><br>These sample charger specs are generated only to preview the layout. They are not claims about this station and are excluded from all calculations.</div>` +
       `<div class="scroll"><table><tr><th>Example type</th><th>Example power</th><th>Example speed</th><th>Vehicle type (inferred)</th><th class="num">Example count</th></tr>` +
       demoRows.map(c => {
         const cv = inferConnectorVehicles(c.type, c.kw);
-        return `<tr><td>${esc(c.type)}</td><td>${c.kw} kW</td><td>${speedClass(c.kw)}</td><td>${cv.length ? esc(cv.join(", ")) : "Not reported"}</td><td class="num">${c.qty}</td></tr>`;
+        return `<tr><td>${ChargerLabels.html(c.type, c.kw)}</td><td>${c.kw} kW</td><td>${speedClass(c.kw)}</td><td>${cv.length ? esc(cv.join(", ")) : "Not reported"}</td><td class="num">${c.qty}</td></tr>`;
       }).join("") + `</table></div>`
     : "";
   const chargers = sourceChargers + demoChargers;
@@ -313,7 +357,7 @@ function pick(id) {
     `<h3 style="margin-top:16px">Vehicles</h3><dl class="facts"><dt>Vehicle type</dt><dd>${s.veh.length ? s.veh.join(", ") + ' <span class="mut">(typical for these connectors)</span>' : "Not reported"}</dd>` +
     `<dt>Car brands</dt><dd>${brands}</dd></dl>` +
     `<h3 style="margin-top:16px">Community status</h3><p>${esc(getCommunityStatus(s.id).label)}</p>` +
-    `<button class="btn alt" id="btn-report" style="margin:0 0 8px">Report current status</button>` +
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><a class="btn" style="display:inline-block;text-decoration:none;margin-top:0" href="booking.html?station=${encodeURIComponent(s.id)}">Preview booking (future feature)</a><button class="btn alt" id="btn-report" style="margin-top:0">Report current status</button></div>` +
     `<h3>Data source</h3><p class="mut">${esc(s.sources)} · last verified: ${fmtDate(s.verified)}${s.url ? ` · <a href="${esc(s.url)}" target="_blank" rel="noopener">record</a>` : ""}</p>` +
     `<p class="note">Operational status is not a real-time feed. Live status requires operator integration or sufficiently verified community reports.</p>`;
 
@@ -363,3 +407,9 @@ if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
   const leg = $(".map-legend"); if (leg) leg.open = false;
   const flt = $("#filters"); if (flt) flt.open = false;
 }
+
+window.addEventListener("shakthinav:labelmode", () => {
+  populateChargerFilter();
+  if (selected) pick(selected);
+  else render();
+});

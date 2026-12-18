@@ -13,6 +13,8 @@ const fmtDate = s => (s ? String(s).slice(0, 10) : "Not reported");
 const NAV = [
   { id: "stations", href: "index.html",    label: "Stations & map" },
   { id: "gap",      href: "gap.html",      label: "Dashboard · Gap view" },
+  { id: "book",     href: "booking.html",  label: "Book a slot", tag: "Preview" },
+  { id: "mine",     href: "bookings.html", label: "My bookings", badge: true },
   { id: "reports",  href: "reports.html",  label: "Community reports" },
   { id: "data",     href: "data.html",     label: "Data & sources" },
   { id: "region",   href: "region.html",   label: "Try your own data" }
@@ -21,6 +23,7 @@ const NAV = [
 
 /* ---------------- custom CSV dataset (client-side, stored in this browser only) ---------------- */
 const BUNDLED_COUNT = DATA.length;
+const fmtInt = n => Number(n).toLocaleString("en-IN");
 
 function parseCsvRows(text) {
   const rows = [];
@@ -96,7 +99,19 @@ const CustomDataset = {
   load() {
     const st = this.loadState();
     if (!st.activeId || st.activeId === "hyd") return null;
+    const b = BUNDLED_DATASETS.find(d => d.id === st.activeId);
+    if (b) return this.loadBundled(b);
     return st.list.find(item => item.id === st.activeId) || null;
+  },
+  // Built-in datasets (Mumbai, India): parsed from the bundled CSV text; nothing is written to browser storage.
+  loadBundled(b) {
+    if (b._cache) return b._cache;
+    const csv = window[b.csvVar];
+    if (!csv) return null;
+    const r = this.parseCsv(csv, b.name);
+    if (!r.ok) return null;
+    r.payload.rows.forEach(row => { if (!row.evCount && b.ev && b.ev[row.zone]) row.evCount = b.ev[row.zone]; });
+    return (b._cache = { id: b.id, bundled: true, note: b.note, ...r.payload });
   },
   save(payload) {
     const st = this.loadState();
@@ -110,7 +125,7 @@ const CustomDataset = {
   },
   setActive(id) {
     const st = this.loadState();
-    st.activeId = (id && st.list.some(item => item.id === id)) ? id : "hyd";
+    st.activeId = (id && (st.list.some(item => item.id === id) || BUNDLED_DATASETS.some(d => d.id === id))) ? id : "hyd";
     this.saveState(st);
   },
   remove(id) {
@@ -242,7 +257,7 @@ const CustomDataset = {
       { id: "AUD-14", name: "Nanakramguda Financial Dist", lat: 17.4216, lon: 78.3389, operator: "Joule Point", address: "Financial District Rd 2", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "West (TG13)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 60, qty: 4 }] },
       { id: "AUD-15", name: "Mehdipatnam Depot Charger", lat: 17.3922, lon: 78.4410, operator: "TSRTC", address: "Mehdipatnam Bus Depot", access: "Public", sources: "Field Audit Demo", status: "Operational", verified: "2026-12-07", url: "", zone: "West (TG13)", coordMethod: "GPS field audit", conn: [{ type: "CCS2", kw: 120, qty: 2 }, { type: "Type 6 (LEVDC)", kw: 3.3, qty: 4 }] }
     ];
-    const saved = this.save({ name: "Audited Pilot Demo (C >= 0.60 Unlock · Illustrative)", uploadedAt: new Date().toISOString(), rows, skipped: 0 });
+    const saved = this.save({ name: "Audited Pilot Demo (Sample)", uploadedAt: new Date().toISOString(), rows, skipped: 0 });
     if (saved.ok) {
       const id = this.getActiveId();
       try {
@@ -262,6 +277,99 @@ if (ACTIVE_CUSTOM) {
   DATA.splice(0, DATA.length, ...ACTIVE_CUSTOM.rows);
 }
 
+/* ---------------- Simple vs Technical charger labels ---------------- */
+const ChargerLabels = {
+  key: "shakthinav.labelMode",
+  getMode() {
+    try {
+      const v = localStorage.getItem(this.key);
+      return (v === "technical" || v === "jargon") ? "technical" : "simple";
+    } catch (e) { return "simple"; }
+  },
+  isSimple() {
+    const page = document.body && document.body.dataset && document.body.dataset.page;
+    if (page && page !== "stations" && page !== "book") return false;
+    return this.getMode() === "simple";
+  },
+  setMode(mode) {
+    const next = mode === "technical" ? "technical" : "simple";
+    try { localStorage.setItem(this.key, next); } catch (e) {}
+    document.querySelectorAll(".mode-switch-btn").forEach(btn => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.mode === next));
+    });
+    window.dispatchEvent(new CustomEvent("shakthinav:labelmode", { detail: { mode: next } }));
+    say(next === "simple" ? "Switched to Simple charger labels." : "Switched to Technical charger labels.");
+  },
+  simplify(rawType, kw) {
+    if (!rawType || rawType === "Unknown") return "Not reported";
+    const norm = String(rawType).toUpperCase().replace(/[\s\-_()\/]/g, "");
+    if (norm.includes("CCS2") || norm.includes("CCS")) return "Fast Car Charger";
+    if (norm.includes("TYPE2")) return (kw && kw <= 3.3) ? "Slow Car / 2W Plug" : "Standard Car Charger";
+    if (norm.includes("TYPE1")) return "Standard Car Charger (Type 1)";
+    if (norm.includes("DC001") || norm.includes("BHARATDC")) return "Compact Fast Charger";
+    if (norm.includes("AC001") || norm.includes("BHARATAC") || norm.includes("IEC60309") || norm.includes("BLUECOMMANDO") || norm.includes("IECAC") || norm.includes("TYPEM") || norm.includes("THREEPHASE")) {
+      return "Slow / 2W & 3W Plug";
+    }
+    if (norm.includes("TYPE6") || norm.includes("LEVDC") || norm.includes("TYPE7") || norm.includes("LECCS")) {
+      return "2W / 3W Fast Charger";
+    }
+    if (norm.includes("CHADEMO")) return "Fast Car Charger (CHAdeMO)";
+    if (norm.includes("GBT")) return "Bus / Commercial Fast Charger";
+    return rawType;
+  },
+  format(rawType, kw) {
+    if (!rawType || rawType === "Unknown") return "Unknown";
+    return this.isSimple() ? this.simplify(rawType, kw) : rawType;
+  },
+  html(rawType, kw) {
+    const text = this.format(rawType, kw);
+    const title = this.isSimple() && rawType && rawType !== "Unknown" ? ` title="Technical standard: ${esc(rawType)}"` : "";
+    return `<span${title}>${esc(text)}</span>`;
+  }
+};
+
+function mountLabelToggle() {
+  const page = document.body && document.body.dataset && document.body.dataset.page;
+  if (page !== "stations" && page !== "book") return;
+  const main = $("main");
+  if (!main || $("#label-mode-switch")) return;
+  let head = $(".page-head", main);
+  if (!head) {
+    const h1 = $("h1", main);
+    if (!h1) return;
+    head = document.createElement("div");
+    head.className = "page-head";
+    const left = document.createElement("div");
+    h1.parentNode.insertBefore(head, h1);
+    left.appendChild(h1);
+    const lede = head.nextElementSibling;
+    if (lede && lede.classList.contains("lede")) left.appendChild(lede);
+    head.appendChild(left);
+  }
+  let tools = $(".top-tools", head);
+  if (!tools) {
+    tools = document.createElement("div");
+    tools.className = "top-tools";
+    head.appendChild(tools);
+  }
+  const mode = ChargerLabels.getMode();
+  const wrap = document.createElement("div");
+  wrap.id = "label-mode-switch";
+  wrap.className = "mode-switch";
+  wrap.setAttribute("role", "group");
+  wrap.setAttribute("aria-label", "Charger label mode");
+  wrap.innerHTML =
+    `<span class="mode-switch-label">Labels</span>` +
+    `<div class="mode-switch-group">` +
+      `<button type="button" class="mode-switch-btn" data-mode="simple" aria-pressed="${mode === "simple"}">Simple</button>` +
+      `<button type="button" class="mode-switch-btn" data-mode="technical" aria-pressed="${mode === "technical"}">Technical</button>` +
+    `</div>`;
+  tools.appendChild(wrap);
+  wrap.querySelectorAll(".mode-switch-btn").forEach(btn => {
+    btn.onclick = () => ChargerLabels.setMode(btn.dataset.mode);
+  });
+}
+
 function buildNav() {
   const page = document.body.dataset.page;
   const count = Bookings.load().length;
@@ -272,12 +380,12 @@ function buildNav() {
       `<span>${esc(n.label)}${n.badge && count ? ` (${count})` : ""}</span>${n.tag ? `<span class="tag">${n.tag}</span>` : ""}</a>`; }).join("") +
     (() => {
       const savedList = CustomDataset.list();
-      if (!savedList.length) return "";
       const activeId = CustomDataset.getActiveId();
       const opts = `<option value="hyd"${activeId === "hyd" ? " selected" : ""}>Hyderabad (${BUNDLED_COUNT} sites)</option>` +
+        BUNDLED_DATASETS.map(d => `<option value="${esc(d.id)}"${activeId === d.id ? " selected" : ""}>${esc(d.name)} (${fmtInt(d.count)} sites)</option>`).join("") +
         savedList.map(d => `<option value="${esc(d.id)}"${activeId === d.id ? " selected" : ""}>${esc(d.name)} (${d.rows.length} sites)</option>`).join("");
       return `<div class="custom-nav-box">` +
-        `<b>${ACTIVE_CUSTOM ? "Custom CSV active" : "Saved datasets"}</b>` +
+        `<b>${ACTIVE_CUSTOM && !ACTIVE_CUSTOM.bundled ? "Custom CSV active" : "Dataset"}</b>` +
         `<select id="dataset-switcher" aria-label="Switch active dataset">${opts}</select>` +
         (ACTIVE_CUSTOM ? `<button class="btn alt" id="reset-custom-nav" type="button">Switch to Hyderabad</button>` : "") +
         `</div>`;
@@ -289,6 +397,7 @@ function buildNav() {
   if (sw) sw.onchange = () => { CustomDataset.setActive(sw.value); location.reload(); };
   const resetNav = $("#reset-custom-nav", side);
   if (resetNav) resetNav.onclick = () => { CustomDataset.setActive("hyd"); location.reload(); };
+  mountLabelToggle();
 }
 
 /* ---------------- bookings (placeholder, stored in this browser only) ---------------- */

@@ -7,7 +7,7 @@ DATA.forEach(s => src[s.sources] = (src[s.sources] || 0) + 1);
 if (ACTIVE_CUSTOM) {
   $("#btn-reset-csv").hidden = false;
   $("#csv-status").innerHTML =
-    `<span class="badge ok">CUSTOM CSV ACTIVE</span> Loaded <b>${DATA.length}</b> stations from <b>${esc(ACTIVE_CUSTOM.name)}</b>` +
+    `<span class="badge ok">${ACTIVE_CUSTOM.bundled ? "BUILT-IN DATASET" : "CUSTOM CSV ACTIVE"}</span> Loaded <b>${DATA.length}</b> stations from <b>${esc(ACTIVE_CUSTOM.name)}</b>` +
     (ACTIVE_CUSTOM.skipped ? ` (${ACTIVE_CUSTOM.skipped} row(s) skipped due to missing/invalid coordinates)` : "") +
     `. <a href="index.html">Open Stations &amp; map →</a> · <a href="gap.html">Open Gap view →</a>`;
 } else {
@@ -19,14 +19,16 @@ function renderSavedDatasets() {
   const host = $("#saved-csv-list");
   if (!host) return;
   const list = CustomDataset.list();
-  if (!list.length) { host.innerHTML = ""; return; }
   const activeId = CustomDataset.getActiveId();
   host.innerHTML =
-    `<div class="saved-ds-wrap"><div class="saved-ds-head"><b>Saved datasets in this browser</b><span>Switch anytime without re-uploading</span></div>` +
+    `<div class="saved-ds-wrap"><div class="saved-ds-head"><b>Datasets</b><span>Built-in and saved. Switch anytime without re-uploading</span></div>` +
     `<div class="saved-ds-row${activeId === "hyd" ? " is-active" : ""}">` +
     `<div><b>Hyderabad (bundled)</b> <span class="mut">· ${BUNDLED_COUNT} sites</span></div>` +
     `<div class="saved-ds-actions">${activeId === "hyd" ? `<span class="badge ok">ACTIVE</span>` : `<button class="btn alt btn-sm" type="button" data-switch="hyd">Use</button>`}</div>` +
     `</div>` +
+    BUNDLED_DATASETS.map(d => `<div class="saved-ds-row${activeId === d.id ? " is-active" : ""}">` +
+      `<div><b>${esc(d.name)}</b> <span class="mut">· ${fmtInt(d.count)} sites · built in</span></div>` +
+      `<div class="saved-ds-actions">${activeId === d.id ? `<span class="badge ok">ACTIVE</span>` : `<button class="btn alt btn-sm" type="button" data-switch="${esc(d.id)}">Use</button>`}</div></div>`).join("") +
     list.map(d => {
       const isAct = activeId === d.id;
       return `<div class="saved-ds-row${isAct ? " is-active" : ""}">` +
@@ -77,7 +79,7 @@ $("#datav").innerHTML =
   `<li><b>Snapshot:</b> the bundled Telangana list is from April 2024.</li>` +
   `<li><b>Registrations:</b> EV counts on the Gap view are VAHAN registrations for 2025-26, not the whole fleet.</li>` +
   `<li><b>Inferred:</b> vehicle type and car brands are typical for the connector standard, not reported by a source.</li>` +
-  `<li><b>Optimization (Real-Data Driven):</b> the Greedy MCLP Site-Placement Optimizer on the Gap view uses real station coordinates, proximity to the government-listed substation-hosted charging sites (a grid-access proxy; no feeder-capacity data is used), and real VAHAN 2025–26 zone demand pressure.</li>` +
+  `<li><b>Site Optimizer:</b> uses real station coordinates, distance to substation-hosted sites (as a rough grid-access proxy, not feeder capacity), and VAHAN 2025-26 zone demand.</li>` +
   `<li><b>Simulated status:</b> operational status can be toggled in a clearly labelled simulation mode for demonstration only; it is never stored in source data or counted toward confidence C.</li>` +
   `<li><b>Synthetic connector examples:</b> an optional Stations-page display overlay can show illustrative connector types, power ratings and counts for records with missing connector metadata. These examples are not stored in the source dataset and are excluded from filters, exports, confidence and gap calculations.</li></ul></div>`;
 
@@ -102,8 +104,8 @@ $("#btn-tg").onclick = () => {
 
 
 $("#datav").innerHTML +=
-  `<div class="card narrow"><h2 style="margin-top:0">Production Architecture &amp; National Scale Path</h2>` +
-  `<p class="note">This live web app runs 100% client-side in the browser for zero-latency offline-safe demos. A production version would move to a server:</p><ul>` +
+  `<div class="card narrow"><h2 style="margin-top:0">Scaling beyond a static build</h2>` +
+  `<p class="note">Right now everything runs in the browser so it works offline. A full deployment would move the heavy parts to a backend:</p><ul>` +
   `<li><b>Spatial Indexing (20,000+ sites):</b> Move browser grid MCLP &amp; DBSCAN to PostGIS + Uber H3 hex tiles (resolution 7/8) for sub-second national queries.</li>` +
   `<li><b>Live Telemetry Ingestion:</b> Consume CPO charger uptime via OCPI 2.2.1 / BEE National EV Portal feeds while keeping citizen OTP-verified reports as a 6-hour-decaying fallback signal.</li>` +
   `<li><b>Confidence-gated verdicts:</b> Gap verdicts stay suppressed until data confidence reaches <code>C ≥ 0.60</code>, so planners never act on thin data.</li>` +

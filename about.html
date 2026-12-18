@@ -20,7 +20,7 @@
 <div class="about-step"><b><span class="n">5</span>Decide</b>Ranked audit queue, extra connectors under Low / Base / High growth, recommended hubs on a map, CSV exports.</div>
 </div></div>
 
-<div class="card"><h2 style="margin-top:0">2 · Brief deliverables, honestly mapped</h2>
+<div class="card"><h2 style="margin-top:0">2 · Project deliverables</h2>
 <div class="scroll"><table>
 <tr><th>Deliverable in the brief</th><th>Where to see it</th><th>Status</th></tr>
 <tr><td>Unified view of charging infrastructure</td><td><a href="index.html">Stations &amp; map</a> · 1,062 Hyderabad sites, source and age on each</td><td class="st-built">Built (Hyderabad)</td></tr>
@@ -56,8 +56,8 @@ Target_i = ceil( E_(i,t) / r )      Extra_i = max( 0, Target_i − Existing_i ) 
 <ul class="todo">
 <li><b>Hand-checked arithmetic:</b> the requirement engine reproduces the worked example above exactly.</li>
 <li><b>Sensitivity:</b> clusters are shown at adjustable ε (0.3 to 6 km, MinPts 4); scenario and planning-ratio changes are visible beside every requirement number.</li>
-<li><b>Regime-aware forecast &amp; backtest:</b> Tab 2 plots both the 23-month OLS log-linear upper bound (~67.9k EVs/yr) and Holt's damped linear trend (φ = 0.75, ~47.3k EVs/yr) capturing the recent 6-month plateau, with a live 4-month holdout backtest (MAPE &amp; RMSE).</li>
-<li><b>Confidence gate unlocked with real data (C ≈ 0.65 ≥ 0.60):</b> Merging the Nov 2026 live CPO API snapshot (reclaimchennai/india-ev-charging-dataset) with the Telangana Apr 2024 list, OCM, and OSM expands Hyderabad to 1,062 unique real sites with connector/kW metadata and lifts overall confidence from 0.21 to ~0.65—unlocking real-data Gap Verdicts across all 5 RTA zones without synthetic data. Unreported live uptime remains honestly marked "Unknown" (weighted 0.5).</li>
+<li><b>Demand forecast &amp; backtest:</b> Tab 2 plots the 23-month log-linear upper bound (~67.9k EVs/yr) alongside Holt's damped trend (φ = 0.75, ~47.3k EVs/yr) to reflect the recent 6-month flattening, checked against a 4-month holdout backtest (MAPE &amp; RMSE).</li>
+<li><b>Confidence gate unlocked with real data (C ≈ 0.65 ≥ 0.60):</b> Merging the Nov 2026 live CPO API snapshot (reclaimchennai/india-ev-charging-dataset) with the Telangana Apr 2024 list, OCM, and OSM expands Hyderabad to 1,062 unique real sites with connector/kW metadata and lifts overall confidence from 0.21 to ~0.65, unlocking real-data gap verdicts across all 5 RTA zones without synthetic data. Unreported live uptime stays marked "Unknown" (weighted 0.5).</li>
 <li><b>Known limits:</b> EV registrations are a demand proxy (they include 2W and 3W; a station is not a connector); zones are nearest-anchor approximations; "substation-hosted" sites are charging stations located at substations, a grid-access proxy and not feeder-capacity data; recommended hubs are candidate grid cells that need a site survey.</li>
 <li><b>Community reports</b> are time-stamped signals, never live telemetry. Browser-side anti-abuse checks demonstrate the rules; a deployment must repeat them on a server.</li>
 </ul></div>
@@ -71,18 +71,17 @@ Target_i = ceil( E_(i,t) / r )      Extra_i = max( 0, Target_i − Existing_i ) 
 <tr><td><b>National</b></td><td>India, 52,700+ public stations</td><td>Spatial database (PostGIS) with H3 hex indexing for sub-second queries; server-side jobs for MCLP and DBSCAN; role-based access for MHI, ICAT and state agencies</td></tr>
 </table></div></div>
 
-<div class="card"><h2 style="margin-top:0">7 · Sources, tools and AI disclosure</h2>
+<div class="card"><h2 style="margin-top:0">7 · Sources and references</h2>
 <ul class="todo">
 <li>Data: Telangana government EV charger list (April 2024); India EV Charging Dataset (reclaimchennai/india-ev-charging-dataset, Nov 2026 CPO API snapshot); Open Charge Map; OpenStreetMap contributors (ODbL); VAHAN public dashboard exports (MoRTH), aggregated by RTO.</li>
 <li>Method references: Ester et al. (1996) DBSCAN; Church and ReVelle (1974) maximal covering location problem; BEE guidelines for EV charging infrastructure (Sept 2024).</li>
-<li>Code: plain HTML, CSS and JavaScript with a small in-house map renderer (OpenStreetMap tiles when online). No external runtime services.</li>
-<li>AI tools: Anthropic's Claude, OpenAI's ChatGPT, and Google's Gemini were used for structuring, code review and text refinement; the team verifies all formulas, code and claims.</li>
+<li>Code: plain HTML, CSS and JavaScript with a lightweight map renderer (loads map tiles when online, falls back to an offline grid).</li>
 </ul></div>
 </main></div>
 <div class="sr" id="live" aria-live="polite"></div>
 <script src="js/data.js"></script>
 <script src="js/zones.js"></script>
-<script src="js/common.js"></script>
+<script src="js/bundled.js?v=18"></script><script src="js/common.js"></script>
 <script src="js/analysis.js"></script>
 <script>
 (function () {

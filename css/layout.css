@@ -89,6 +89,14 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .toggle-card input[type=checkbox]:checked::after{transform:translateX(16px)}
 .toggle-card input[type=checkbox]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 
+/* ---- top-right Simple / Technical segmented toggle ---- */
+.mode-switch{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:5px 8px;height:fit-content}
+.mode-switch-label{font-size:11.5px;font-weight:600;color:var(--muted);padding:0 2px;white-space:nowrap}
+.mode-switch-group{display:inline-flex;background:#eaf4fb;border:1px solid var(--border);border-radius:7px;padding:2px}
+.mode-switch-btn{border:0;background:transparent;color:var(--side-text);font:inherit;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:5px;cursor:pointer;transition:background .15s,color .15s}
+.mode-switch-btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);box-shadow:0 1px 2px rgba(23,43,56,.16)}
+.mode-switch-btn:hover:not([aria-pressed="true"]){background:rgba(81,120,145,.1)}
+
 /* ---- stations page & compact station cards ---- */
 .filter-group{border-top:1px solid var(--border);padding:6px 0;margin:8px 0 0}
 .filter-group summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:4px 0;color:var(--side-text)}

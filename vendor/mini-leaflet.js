@@ -163,6 +163,80 @@
   };
   Vector.prototype._hideTip = function () { if (this._tipEl && this._tipEl.parentNode) this._tipEl.parentNode.removeChild(this._tipEl); this._tipEl = null; };
 
+  /* ---------- point layer: thousands of pins on ONE canvas (fast pan/zoom, hover tooltip, click) ---------- */
+  function PointLayer(items, opts) { Layer.call(this); this._items = items || []; this._o = opts || {}; this._hit = null; }
+  PointLayer.prototype = Object.create(Layer.prototype);
+  PointLayer.prototype._attach = function (map) {
+    var self = this; this._map = map;
+    var cv = this._cv = document.createElement("canvas");
+    cv.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;z-index:450";
+    map._root.appendChild(cv); map._pcv = cv;
+    this._mm = function (e) {
+      if (map._moved || e.buttons) { self._hideTip(); return; }
+      var r = map._root.getBoundingClientRect(), it = self._find(e.clientX - r.left, e.clientY - r.top);
+      map._root.style.cursor = it ? "pointer" : "grab";
+      if (it && it.tip) self._showTip(it); else self._hideTip();
+    };
+    this._ml = function () { self._hideTip(); };
+    this._ck = function (e) {
+      if (map._moved || !self._o.onClick) return;
+      var r = map._root.getBoundingClientRect(), it = self._find(e.clientX - r.left, e.clientY - r.top);
+      if (it) { e.stopPropagation(); self._o.onClick(it); }
+    };
+    map._root.addEventListener("mousemove", this._mm);
+    map._root.addEventListener("mouseleave", this._ml);
+    map._root.addEventListener("click", this._ck, true);
+    this._update();
+  };
+  PointLayer.prototype._detach = function () {
+    var m = this._map; if (!m) return;
+    m._root.removeEventListener("mousemove", this._mm); m._root.removeEventListener("mouseleave", this._ml); m._root.removeEventListener("click", this._ck, true);
+    this._hideTip(); if (this._cv && this._cv.parentNode) this._cv.parentNode.removeChild(this._cv);
+    if (m._pcv === this._cv) m._pcv = null; this._cv = null; this._map = null;
+  };
+  PointLayer.prototype._update = function () {
+    var m = this._map, cv = this._cv; if (!m || !cv) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1), w = m._w, h = m._h;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + "px"; cv.style.height = h + "px"; }
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    var o = m._origin(), z = m._z, items = this._items, vis = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i], p = project(it.lat, it.lon, z), x = p.x - o.x, y = p.y - o.y, r = it.r || 5;
+      if (x < -r - 4 || y < -r - 4 || x > w + r + 4 || y > h + r + 4) continue;
+      it._x = x; it._y = y; vis.push(it);
+    }
+    for (var j = 0; j < vis.length; j++) {
+      var q = vis[j]; g.beginPath(); g.arc(q._x, q._y, q.r || 5, 0, 6.2832);
+      g.fillStyle = q.fill || "#6b7f8f"; g.fill();
+      g.lineWidth = q.w || 1.2; g.strokeStyle = q.stroke || "#ffffff"; g.stroke();
+    }
+    this._vis = vis; this._grid = null;       // hit-test grid is built lazily on first hover/click after a redraw
+  };
+  PointLayer.prototype._find = function (x, y) {
+    if (!this._vis) return null;
+    if (!this._grid) {
+      var gd = {}, cl = 24, v = this._vis;
+      for (var n = 0; n < v.length; n++) { var k = Math.floor(v[n]._x / cl) + "," + Math.floor(v[n]._y / cl); (gd[k] = gd[k] || []).push(v[n]); }
+      this._grid = gd; this._cell = cl;
+    }
+    var c = this._cell, cx = Math.floor(x / c), cy = Math.floor(y / c), best = null, bd = 1e9;
+    for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
+      var arr = this._grid[(cx + a) + "," + (cy + b)]; if (!arr) continue;
+      for (var i = 0; i < arr.length; i++) {
+        var it = arr[i], d = Math.hypot(it._x - x, it._y - y);
+        if (d <= (it.r || 5) + 3 && d < bd) { bd = d; best = it; }
+      }
+    }
+    return best;
+  };
+  PointLayer.prototype._showTip = function (it) {
+    var m = this._map; if (!m) return;
+    var t = this._tipEl = this._tipEl || div("", m._root, "leaflet-tooltip leaflet-tooltip-bottom");
+    t.innerHTML = it.tip;
+    t.style.cssText = "position:absolute;z-index:700;pointer-events:none;white-space:nowrap;opacity:.96;left:" + Math.round(it._x) + "px;top:" + Math.round(it._y + 14) + "px;transform:translateX(-50%)";
+  };
+  PointLayer.prototype._hideTip = function () { if (this._tipEl && this._tipEl.parentNode) this._tipEl.parentNode.removeChild(this._tipEl); this._tipEl = null; };
+
   /* ---------- tile layer ---------- */
   function TileLayer(url, opts) { Layer.call(this); this._url = url; this.options = opts || {}; }
   TileLayer.prototype = Object.create(Layer.prototype);
@@ -253,13 +327,14 @@
       drag.moved = self._moved = true;
       drag.dx = dx; drag.dy = dy;
       self._base.style.transform = "translate3d(" + dx + "px," + dy + "px,0)";
+      if (self._pcv) self._pcv.style.transform = "translate3d(" + dx + "px," + dy + "px,0)";
     }
     function up() {
       if (!drag) return;
       c.style.cursor = "grab";
       var was = drag.moved, dx = drag.dx, dy = drag.dy, o = drag.o;
       drag = null;
-      self._base.style.transform = "";
+      self._base.style.transform = ""; if (self._pcv) self._pcv.style.transform = "";
       if (was) {
         var p = unproject(o.x + self._w / 2 - dx, o.y + self._h / 2 - dy, self._z);
         self._c = { lat: clamp(p.lat, -80, 80), lon: p.lon };
@@ -373,6 +448,7 @@
     circleMarker: function (ll, o) { return new Vector("circleMarker", ll, o); },
     circle: function (ll, o) { return new Vector("circle", ll, o); },
     polyline: function (pts, o) { return new Vector("polyline", pts, o); },
+    pointLayer: function (items, o) { return new PointLayer(items, o); },
     rectangle: function (b, o) { return new Vector("rectangle", b instanceof Bounds ? b : new Bounds(b), o); },
     latLng: toLL,
     latLngBounds: function (pts) { return new Bounds(pts); }

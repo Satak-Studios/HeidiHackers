@@ -11,7 +11,7 @@
 <main id="main" tabindex="-1">
 <div class="page-head">
 <div><h1>Charging stations</h1>
-<p class="lede">Explore real station locations, substation-hosted sites, and DBSCAN clusters. <a href="gap.html"><b>Open Municipal Gap &amp; Optimizer Dashboard →</b></a></p></div>
+<p class="lede">Browse mapped stations, substation sites, and DBSCAN clusters. <a href="gap.html"><b>Open Gap Dashboard →</b></a></p></div>
 <div class="top-tools" aria-label="Demonstration overlays">
 <label class="toggle-card"><input type="checkbox" id="status-sim"> <span><b>Simulate status</b><small>Demo only</small></span></label>
 </div></div>
@@ -19,6 +19,7 @@
 <div class="panel" id="listPanel">
 <details class="filters" id="filters" open><summary>Filters</summary>
 <label for="q">Search name, operator or address</label><input id="q" type="search" placeholder="Station name, operator or locality…">
+<div id="fz-wrap" hidden><label for="fz" id="fz-label">State / UT</label><select id="fz"><option value="">All states</option></select></div>
 <div class="row2"><div><label for="ft">Charger type</label><select id="ft"><option value="">Any</option></select></div>
 <div><label for="fk">Charging speed</label><select id="fk"><option value="0">Any</option><option value="7">7 kW and up</option><option value="22">22 kW and up (fast)</option><option value="50">50 kW and up (rapid)</option></select></div></div>
 <div class="row2"><div><label for="fv">Vehicle type</label><select id="fv"><option value="">Any</option><option value="Car">Car (4W)</option><option value="2W / 3W">Two-wheeler / Three-wheeler (2W/3W)</option></select></div>
@@ -33,8 +34,8 @@
 <p class="note" id="cluster-note"></p>
 </details>
 <details class="filter-group"><summary>Map overlays</summary>
-<label class="check-row"><input type="checkbox" id="show-mech"> Example EV mechanics <span class="pill warn">Illustrative</span></label>
-<label class="check-row"><input type="checkbox" id="show-p2p"> Example P2P charging hosts <span class="pill warn">Illustrative</span></label>
+<label class="check-row"><input type="checkbox" id="show-mech"> Example EV mechanics <span class="pill warn">Sample</span></label>
+<label class="check-row"><input type="checkbox" id="show-p2p"> Example P2P charging hosts <span class="pill warn">Sample</span></label>
 </details>
 <details class="filter-group"><summary>Your location &amp; nearby chargers</summary>
 <div class="row2"><button class="btn" id="btn-locate" style="margin:0">Use my location</button><button class="btn alt" id="btn-pick" style="margin:0">Pick on map</button></div>
@@ -90,7 +91,7 @@
 <script src="vendor/mini-leaflet.js"></script>
 <script src="js/data.js"></script>
 <script src="js/zones.js"></script>
-<script src="js/common.js"></script>
+<script src="js/bundled.js?v=18"></script><script src="js/common.js"></script>
 <script src="js/analysis.js"></script>
 <script src="js/examples.js"></script>
 <script src="js/reports.js"></script>

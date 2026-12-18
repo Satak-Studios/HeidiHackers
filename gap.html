@@ -10,8 +10,8 @@
 <main id="main" tabindex="-1">
 <div class="page-head">
 <div>
-<div class="title-row"><h1>Executive Gap Dashboard</h1><span id="mode-badge" class="badge mode-real">HYDERABAD PILOT · 1,062 REAL SITES</span></div>
-<p class="lede" id="gap-lede">Supply-vs-demand gap severity, 2W/3W vs 4W connector bottlenecks, regime-aware demand forecasts, and urban-infill MCLP hub placement.</p>
+<div class="title-row"><h1>Charging Gap Dashboard</h1><span id="mode-badge" class="badge mode-real">HYDERABAD PILOT · 1,062 REAL SITES</span></div>
+<p class="lede" id="gap-lede">Zone-wise charging gaps, 2W/3W vs 4W demand split, growth forecasts, and suggested new hub locations.</p>
 </div>
 </div>
 
@@ -35,7 +35,7 @@
 <section class="card exec-matrix-card">
 <div class="card-head-row">
 <div>
-<h2 style="margin:0">Zone Priority &amp; 2W/3W vs 4W Bottleneck Matrix</h2>
+<h2 style="margin:0">Zone Priority &amp; Vehicle-Class Demand</h2>
 <p class="cap" style="margin:3px 0 0">Splits VAHAN EV demand and reported usable connectors by vehicle class: light EV (2W/3W) vs car/HDV (4W).</p>
 </div>
 <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -84,7 +84,7 @@
 <!-- TAB 2: VAHAN FLEET & DEMAND FORECAST -->
 <div id="tab-demand" role="tabpanel" aria-labelledby="btn-tab-demand" hidden>
 <div class="chart-grid">
-<section class="card chart-card"><h2>VAHAN fleet mix by zone <span class="badge mode-real">REAL RTO DATA</span></h2><p class="cap">76.0% of Hyderabad EVs are 2W/3W — drives charger hardware sizing (TG12 is 93.1% 2W/3W vs TG9 35.9% 4W)</p><div id="ch-fleet-mix"></div></section>
+<section class="card chart-card"><h2>VAHAN fleet mix by zone <span class="badge mode-real">REAL RTO DATA</span></h2><p class="cap">76.0% of Hyderabad EVs are 2W/3W, which drives charger sizing (TG12 is 93.1% 2W/3W vs TG9 35.9% 4W)</p><div id="ch-fleet-mix"></div></section>
 <section class="card chart-card"><h2>Monthly EV growth forecast <span class="badge mode-real">OLS + HOLT DAMPED</span></h2><p class="cap" id="ts-cap">23 complete VAHAN months (Jan 2025 – Nov 2026) · log-linear fit + Holt damped trend</p><div id="ch-vahan-ts"></div></section>
 <section class="card chart-card"><h2>Extra connectors needed</h2><p class="cap" id="req-cap">3-year horizon · Low 15% · Base 25% · High 35% growth</p><div id="ch-req-real"></div>
 <div class="assume-strip">
@@ -100,8 +100,8 @@
 <!-- TAB 3: GREEDY SITE-PLACEMENT OPTIMIZER (MCLP) -->
 <div id="tab-optimizer" role="tabpanel" aria-labelledby="btn-tab-optimizer" hidden>
 <section class="card" id="mclp-card">
-<h2 style="margin-top:0">Greedy Site-Placement Optimizer <span class="badge mode-real">URBAN-INFILL MCLP</span></h2>
-<p class="cap">Capacity-aware Maximum Coverage Location Problem (submodular greedy ≥ 63.2% of optimal): constrained to active urban corridors (≤1.6 km from real sites), enforces minimum hub spacing (0.8·R), and sizes each hub's 6-bay hardware split from VAHAN fleet mix.</p>
+<h2 style="margin-top:0">Site Placement Optimizer <span class="badge mode-real">MCLP</span></h2>
+<p class="cap">Places new hubs within 1.6 km of existing urban areas using a greedy Maximum Coverage model, keeps at least 0.8·R spacing between hubs, and sizes each 6-bay site from the local VAHAN vehicle mix.</p>
 <div class="opt-controls">
 <label>New sites (N) <input type="number" id="mclp-n" value="5" min="1" max="15" aria-label="Number of new sites N"></label>
 <label>Radius (km) <input type="number" id="mclp-r" value="2.5" min="0.5" max="10" step="0.5" aria-label="Coverage radius R in km"></label>
@@ -113,9 +113,9 @@
 </div>
 <p class="takeaway" id="mclp-summary" style="margin-bottom:16px"></p>
 <div id="mclp-map" class="mclp-map" role="region" aria-label="Map of existing stations and recommended hubs"></div>
-<p class="note" style="margin:8px 0 16px">Grey dots: existing mapped stations. Orange numbered markers: recommended urban-infill hubs (dashed circle = coverage radius R).</p>
+<p class="note" style="margin:8px 0 16px">Grey dots: existing mapped stations. Orange numbered markers: suggested hub locations (dashed circle = coverage radius R).</p>
 <div class="scroll"><table id="mclp-table"></table></div>
-<details class="detail-panel" open style="margin-top:16px"><summary>Submodular diminishing-returns coverage curve</summary>
+<details class="detail-panel" open style="margin-top:16px"><summary>Coverage gain per added hub</summary>
 <div id="mclp-curve" style="padding:4px 0 8px"></div>
 </details>
 </section>
@@ -128,7 +128,7 @@
 <script src="vendor/mini-leaflet.js"></script>
 <script src="js/data.js"></script>
 <script src="js/zones.js"></script>
-<script src="js/common.js"></script>
+<script src="js/bundled.js?v=18"></script><script src="js/common.js"></script>
 <script>if (ACTIVE_CUSTOM) location.replace("region.html");</script>
 <script src="js/analysis.js"></script>
 <script src="js/gap.js"></script>
